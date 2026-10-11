@@ -27,7 +27,7 @@ describe("readonly review regressions", () => {
     render(<RoadmapApp roadmap={{ profile: { output_language: "en" }, research_context: context, study_tasks: tasks }} />);
     for (const type of ["derive", "reproduce", "critique"]) {
       fireEvent.click(screen.getByRole("button", { name: `Required ${type}` }));
-      expect(screen.getByText(`Check ${type}`)).toBeInTheDocument();
+      expect(within(document.querySelector(".context-panel") as HTMLElement).getByText(`Check ${type}`)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
       fireEvent.change(screen.getByLabelText("My answer"), { target: { value: `My ${type} answer` } });
     }
@@ -131,6 +131,7 @@ describe("readonly review regressions", () => {
     context.learning_steps[0] = { ...context.learning_steps[0], title: statement.slice(0, 300), status: "needs_material", prerequisite_ids: ["missing-step", "step-b"] };
     context.learning_steps.push({ ...context.learning_steps[0], id: "step-b", title: "显式自定标题", prerequisite_ids: ["step-a"], claim_ids: ["claim-b"] });
     render(<RoadmapApp roadmap={{ profile: { output_language: "zh-CN", learning_outcome: "understand" }, research_context: context }} />);
+    fireEvent.click(screen.getByRole("button", { name: "展开学习步骤" }));
     const rail = screen.getByRole("navigation", { name: "学习步骤" });
     expect(within(rail).getAllByText("材料待补").length).toBeGreaterThan(0);
     expect(within(rail).getAllByText("先修步骤缺失").length).toBeGreaterThan(0);

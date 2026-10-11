@@ -178,6 +178,7 @@ describe("fields-study-flow React report app", () => {
     expect(within(library).getByText("Copied Notebook")).toBeInTheDocument();
     expect(within(library).queryByText("Manual Link")).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "查看任务与验收" }));
     fireEvent.click(screen.getByRole("tab", { name: "记录" }));
     fireEvent.change(screen.getByLabelText("我的回答"), { target: { value: "注意力以查询和键计算权重。" } });
     fireEvent.change(screen.getByLabelText("笔记"), { target: { value: "仍需检查缩放项。" } });

@@ -1,8 +1,8 @@
 # fields-study-flow
 
-新版三栏研究理解工作台已进行离线桌面与移动端检查，详见[工程验收记录](docs/evaluation/workbench-verification-2026-10-10.md)。实际学习效率与模型对照试用仍待验证，不把页面生成成功当作学习效果证明。
+研究理解工作台采用画布优先布局与专注段落阅读，见[本次视觉升级验收记录](docs/evaluation/visual-upgrade-2026-10-11.md)。此前离线检查见[工程验收记录](docs/evaluation/workbench-verification-2026-10-10.md)。实际学习效率与模型对照试用仍待验证，不把页面生成成功当作学习效果证明。
 
-![离线论文逻辑图，自有玩具项目示例](docs/assets/research-workbench/paper-map-desktop.png)
+![画布优先论文逻辑图，自有短笔记示例](docs/assets/visual-upgrade-2026-10-11/paper-map-desktop.jpg)
 
 ## 研究理解工作台
 
@@ -12,7 +12,7 @@
 fields-study-flow paper --url ./paper.pdf --local-resource ./project --learning-outcome understand --offline --explanation-provider local --output-dir ./research-report --resource-dir ./research-report/study-assets
 ```
 
-打开 `research-report/index.html`，再进入 `paper_map.html`。B 三栏工作台：左侧必要学习步骤，中间论文逻辑图或段落精读，右侧解释与来源。沿着论点、段落、已有代码/配置/结果定位，再留下自己的回答。笔记和回答通过 `study_state.json` 导出，与公开报告分开；来源指纹变化后重新核对受影响的回答。交接时一起移动**整个报告目录及 study-assets**；资料目录另设时，也需一起移动并保持相对位置。
+打开 `research-report/index.html`，再进入 `paper_map.html`。逻辑图默认收起两侧栏，先看论文观点；按需展开步骤，点击节点查看解释与来源。精读页在桌面并排显示连续原文和对应解释，共同说明及推荐资料集中收在章节末尾；学习页先显示当前任务、所需资料和验收要求，再查看完整资料库。沿着论点、段落、已有代码/配置/结果定位，再留下自己的回答。笔记和回答通过 `study_state.json` 导出，与公开报告分开；来源指纹变化后重新核对受影响的回答。交接时一起移动**整个报告目录及 study-assets**；资料目录另设时，也需一起移动并保持相对位置。
 
 | 输入 / 参数 | 用途 |
 | --- | --- |

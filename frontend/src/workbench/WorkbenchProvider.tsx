@@ -11,6 +11,9 @@ function useWorkbenchValue(roadmap: Roadmap) {
   const study = useStudyState(context, segments, tasks);
   const [contextRequest, requestContext] = useState(0);
   const showContext = useCallback(() => requestContext(v => v + 1), []);
+  const [contextDismissRequest, dismissContext] = useState(0);
+  const [contextDismissTarget, setDismissTarget] = useState("");
+  const dismissContextDrawer = useCallback((targetId = "") => { setDismissTarget(targetId); dismissContext(v => v + 1); }, []);
   const [language, setLanguage] = useState<Language>(() => resolveLanguage(roadmap.profile?.output_language,
     new URLSearchParams(location.search).get("lang") || roadmap.page_language));
   function pageHref(file: string, hash = "") {
@@ -18,7 +21,7 @@ function useWorkbenchValue(roadmap: Roadmap) {
     return `${file}?lang=${encodeURIComponent(language)}${target ? `#${encodeURIComponent(target)}` : ""}`;
   }
   return { roadmap, context, study, language, setLanguage, pageHref, contextRequest,
-    showContext, t: (key: MessageKey) => translate(language, key) };
+    showContext, contextDismissRequest, contextDismissTarget, dismissContextDrawer, t: (key: MessageKey) => translate(language, key) };
 }
 const WorkbenchContext = createContext<ReturnType<typeof useWorkbenchValue> | null>(null);
 export function WorkbenchProvider({ roadmap, children }: { roadmap: Roadmap; children: ReactNode }) {

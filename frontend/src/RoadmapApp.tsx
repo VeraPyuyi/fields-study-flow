@@ -30,8 +30,10 @@ function LearningWorkbench() {
   const step = selectedTask ? undefined : context.learning_steps.find(s => s.id === study.state.selection.stepId) || context.learning_steps[0];
   const stepTasks = selectedTask ? [selectedTask] : tasks.filter(task => step?.task_ids.includes(task.id));
   const selectedSource = context.sources.find(s => s.id === resourceId);
-  const sourceIds = new Set(context.anchors.filter(a => step?.anchor_ids.includes(a.id)
-    || context.claims.some(c => step?.claim_ids.includes(c.id) && c.anchor_ids.includes(a.id))).map(a => a.source_id));
+  const requiredClaims = new Set([...(step?.claim_ids || []), ...stepTasks.flatMap(task => task.claim_ids || [])]);
+  const requiredAnchors = new Set([...(step?.anchor_ids || []), ...stepTasks.flatMap(task => task.anchor_ids || []),
+    ...context.claims.filter(claim => requiredClaims.has(claim.id)).flatMap(claim => claim.anchor_ids)]);
+  const sourceIds = new Set(context.anchors.filter(anchor => requiredAnchors.has(anchor.id)).map(anchor => anchor.source_id));
   function findSource(item: ResourceLink) {
     const exact = context.sources.find(s => s.id === item.id)
       || context.sources.find(s => !!item.local_href && s.local_href === item.local_href)
@@ -85,6 +87,8 @@ function LearningWorkbench() {
   }
   const sourceAnchors = selectedSource ? context.anchors.filter(a => a.source_id === selectedSource.id).map(a => a.id) : selectedTask?.anchor_ids || step?.anchor_ids;
   const stepLabel = step ? learningStepLabel(step, context, language, roadmap.profile?.learning_outcome) : undefined;
+  const requiredResources = resourceCards.filter(item => sourceIds.has(findSource(item)?.id || "") || stepTasks.some(task => task.resource_titles?.includes(item.title || "")));
+  const checkpoints = [...new Set([...(step?.check_points || []), ...stepTasks.map(task => task.acceptance).filter((text): text is string => !!text)])];
   return <WorkbenchLayout page="roadmap" context={<ContextPanel title={selectedSource?.title || selectedTask?.title || stepLabel} anchorIds={sourceAnchors}
     stepId={selectedTask ? null : step?.id} taskId={selectedTask?.id} claimId={selectedTask ? selectedTask.claim_ids?.[0] || null : undefined}
     evidence={selectedTask?.evidence_chunks}>
@@ -95,6 +99,14 @@ function LearningWorkbench() {
     {!selectedSource && stepTasks.map((task, i) => <section className="detail-section" key={task.id || i}><h3>{task.title}</h3><p>{task.evidence}</p><p>{task.acceptance}</p><div className="button-row">{resources.filter(r => task.resource_titles?.includes(r.title || "")).map((r, j) => <ResourceButton key={j} item={r} />)}</div></section>)}
   </ContextPanel>}>
     <div className="learning-surface">
+      {(step || selectedTask) && <section className="learning-section current-step-panel">
+        <div className="section-heading"><span className="section-eyebrow">{t("currentStep")}</span><span className="status-badge">{t(study.state.records[selectedTask?.id || step!.id]?.status || "not_started")}</span></div>
+        <h2>{selectedTask?.title || stepLabel}</h2>
+        {step?.reason && <p>{step.reason}</p>}
+        <div className="current-step-grid"><div><h3>{t("requiredMaterials")}</h3><div className="required-resource-list">{requiredResources.length ? requiredResources.map((item, i) => <ResourceButton key={i} item={item} />) : <Empty>{t("missing")}</Empty>}</div></div>
+          <div><h3>{t("acceptance")}</h3>{checkpoints.length ? <ul className="checkpoint-list">{checkpoints.map((point, i) => <li key={i}>{point}</li>)}</ul> : <Empty>{t("missing")}</Empty>}</div></div>
+        <button type="button" className="primary-command" onClick={() => selectedTask ? selectTask(selectedTask) : selectStep(step!)}><Focus size={16} />{t("checkTask")}</button>
+      </section>}
       <section className="learning-section"><h2>{t("steps")}</h2>
         {context.learning_steps.length ? <ol className="step-overview">{context.learning_steps.map((item, i) => <li id={item.id} key={item.id}>
           <button type="button" className={step?.id === item.id ? "active" : ""} aria-pressed={step?.id === item.id} onClick={() => selectStep(item)}>

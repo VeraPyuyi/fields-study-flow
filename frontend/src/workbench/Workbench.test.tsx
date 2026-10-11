@@ -115,6 +115,7 @@ describe("workbench behavior", () => {
     expect(anchorsForNode(context, node)).toEqual(["c", "a", "b"]);
     expect(nodeForClaim([node], context, "claim-two")?.id).toBe("core-methodology");
     const view = render(<RoadmapApp roadmap={roadmap} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open learning steps" }));
     fireEvent.click(within(screen.getByRole("navigation", { name: "Learning steps" })).getByRole("button", { name: /1 Explain it Not started/ }));
     const link = within(document.querySelector(".page-tabs") as HTMLElement).getByRole("link", { name: "Graph" });
     expect(link.getAttribute("href")).toBe("paper_map.html?lang=en#core-methodology");
@@ -125,7 +126,7 @@ describe("workbench behavior", () => {
     history.replaceState(null, "", href);
     render(<PaperMapApp roadmap={roadmap} />);
     expect(screen.getByRole("heading", { name: "Grouped method" })).toBeInTheDocument();
-    expect(screen.getByText("Full claim one")).toBeInTheDocument();
+    expect(within(document.querySelector(".context-panel") as HTMLElement).getByText("Full claim one")).toBeInTheDocument();
   });
 
   it("normalizes answer_questions and keeps resource dimensions available and opt-in", () => {

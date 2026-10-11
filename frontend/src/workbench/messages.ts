@@ -9,6 +9,7 @@ export const messages = {
   explanation: ["解释", "Explanation"], why: ["为什么重要", "Why it matters"], connection: ["前后关系", "Connections"],
   method: ["方法", "Method"], talking: ["汇报要点", "Presentation"], empty: ["暂无材料", "No material available"],
   missing: ["材料待补", "Material missing"], unverified: ["科学含义待核对", "Scientific interpretation unverified"],
+  evidenceMissing: ["证据不足", "Insufficient evidence"],
   located: ["来源已定位", "Source located"], unresolved: ["定位待核对", "Locator unresolved"],
   partial: ["来源部分定位", "Sources partially located"], source_stale: ["来源待重新定位", "Sources need relocation"],
   candidate: ["候选关系", "Candidate relation"], confirmed: ["已复核关系", "Reviewed relation"],
@@ -42,6 +43,12 @@ export const messages = {
   manifest: ["资料清单", "Manifest"], readme: ["资料包说明", "Bundle readme"], retry: ["重试清单", "Retry list"],
   queue: ["下载队列", "Download queue"], paperSet: ["论文集", "Paper set"], phases: ["阶段", "Phases"],
   coverageLimit: ["部分材料因解析上限未完整纳入", "Some material was excluded by parsing limits"],
+  coverageShort: ["解析受限", "Partial coverage"], coverageDetails: ["解析范围说明", "Coverage details"],
+  paperInfo: ["论文信息与文件", "Paper information and files"], reportViews: ["报告视图", "Report views"],
+  coreMeaning: ["核心意思", "Core meaning"], paperRole: ["论文作用", "Role in the paper"], methodUnderstanding: ["方法理解", "Understanding the method"],
+  currentStep: ["当前学习步骤", "Current learning step"], requiredMaterials: ["所需资料", "Required materials"],
+  checkTask: ["查看任务与验收", "View tasks and checkpoints"], readingProgress: ["阅读位置", "Reading position"],
+  sectionExplanation: ["本节共同说明", "Shared section context"], noSpecificExplanation: ["本段暂无独立解释，请对照原文与来源。", "No paragraph-specific explanation is available; compare the paragraph with its sources."],
 } as const;
 export type MessageKey = keyof typeof messages;
 export function translate(language: Language, key: MessageKey): string { return messages[key][language === "en" ? 1 : 0]; }

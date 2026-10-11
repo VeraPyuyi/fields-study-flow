@@ -61,13 +61,15 @@ export function ContextPanel({ title, claimId, stepId, taskId, anchorIds = [], c
             <h3>{source?.title || anchor.source_id}</h3>
             <div className="locator-meta"><span>{locatorLabel}</span><span className={`status-badge ${["valid", "located"].includes(anchor.locator_status) ? "located" : "warning"}`}>
               {t(["valid", "located"].includes(anchor.locator_status) ? "located" : "unresolved")}</span></div>
-            {code ? <pre className="code-excerpt"><code>{anchor.snippet.split("\n").map((line, i) => <span className="code-line" key={i}><span className="line-number">{(locator.line_start || 1) + i}</span>{line || " "}</span>)}</code></pre> : <blockquote>{anchor.snippet}</blockquote>}
+            <details className="evidence-excerpt"><summary>{t("evidence")}</summary>
+              {code ? <pre className="code-excerpt"><code>{anchor.snippet.split("\n").map((line, i) => <span className="code-line" key={i}><span className="line-number">{(locator.line_start || 1) + i}</span>{line || " "}</span>)}</code></pre> : <blockquote>{anchor.snippet}</blockquote>}
+            </details>
             {href && <ResourceButton item={{ ...source, local_href: anchorHref(anchor, href) }} label={t(source?.local_href ? "openLocal" : "openSource")} />}
           </article>;
         })}
-        {tab === "original" && evidence.map((item, i) => <article className="source-excerpt" key={i}><h3>{item.source_title || item.resource_title || item.file_name || t("evidence")}</h3><blockquote>{item.snippet || item.text || item.note}</blockquote><ResourceButton item={item} label={t("openSource")} /></article>)}
+        {tab === "original" && evidence.map((item, i) => <article className="source-excerpt" key={i}><h3>{item.source_title || item.resource_title || item.file_name || t("evidence")}</h3><details className="evidence-excerpt"><summary>{t("evidence")}</summary><blockquote>{item.snippet || item.text || item.note}</blockquote></details><ResourceButton item={item} label={t("openSource")} /></article>)}
         {!visible.length && !(tab === "original" && evidence.length) && <Empty>{t("missing")}</Empty>}
-        {tab === "original" && resources.length > 0 && <section className="detail-section"><h3>{t("resources")}</h3>{resources.map((item, i) => <ResourceButton item={item} key={i} />)}</section>}
+        {tab === "original" && resources.length > 0 && <details className="detail-section context-resources"><summary>{t("resources")} · {resources.length}</summary>{resources.map((item, i) => <ResourceButton item={item} key={i} />)}</details>}
         {tab === "original" && recommendations}
         {relations.length > 0 && <section className="detail-section"><h3>{t("connection")}</h3>{relations.map(r => <p key={r.id} className="relation-item"><span title={r.kind}>{domainLabel(r.kind, language)}</span><span className={`status-badge ${r.review_status === "accepted" ? "located" : "warning"}`}>{t(r.review_status === "accepted" ? "accepted" : r.review_status === "rejected" ? "rejected" : "unreviewed")}</span><small title={r.origin}>{domainLabel(r.origin, language)}</small></p>)}</section>}
       </>}

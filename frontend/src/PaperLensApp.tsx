@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Focus } from "lucide-react";
+import { FileText, Focus, GitFork } from "lucide-react";
 import { Empty, ResourceButton } from "./shared";
 import type { PaperLensSegment, Roadmap } from "./types";
 import { targetPaperLink } from "./data";
@@ -7,12 +7,14 @@ import { WorkbenchProvider, useWorkbench } from "./workbench/WorkbenchProvider";
 import { WorkbenchLayout } from "./workbench/WorkbenchLayout";
 import { ContextPanel, DetailBlock } from "./workbench/ContextPanel";
 import { bindParagraph } from "./workbench/paragraphBinding";
+import { normalizedExplanation, readingBlocks, readingSectionKey, sharedReadingBlocks } from "./workbench/readingPresentation";
+import { domainLabel } from "./workbench/domainLabels";
 
 export function PaperLensApp({ roadmap }: { roadmap: Roadmap }) {
   return <WorkbenchProvider roadmap={roadmap}><PaperLensWorkbench /></WorkbenchProvider>;
 }
 function PaperLensWorkbench() {
-  const { roadmap, context, study, t, showContext, pageHref } = useWorkbench();
+  const { roadmap, context, study, t, showContext, dismissContextDrawer, pageHref, language } = useWorkbench();
   const lens = roadmap.paper_lens || {};
   const segments = useMemo(() => lens.segments || [], [lens.segments]);
   const explanations = useMemo(() => lens.inline_explanations || [], [lens.inline_explanations]);
@@ -59,34 +61,59 @@ function PaperLensWorkbench() {
       if (segment && segment.id !== activeId) setActiveId(segment.id);
     }
   }, [study.state.selection, context, segments, activeId]);
-  const sections = [...new Map(segments.map(s => [s.section_kind || s.section_title || "", s])).values()];
-  const recommended = (lens.reading_recommendations || []).filter(r => r.section_title === active?.section_title);
+  const sections = segments.filter((segment, index) => segments.findIndex(item => readingSectionKey(item) === readingSectionKey(segment)) === index);
+  const shared = useMemo(() => sharedReadingBlocks(segments, explanations), [segments, explanations]);
+  const common = active ? shared.get(readingSectionKey(active)) || [] : [];
+  const blocks = readingBlocks(explanation, claim?.statement).filter(block => !common.some(item => normalizedExplanation(item.text) === normalizedExplanation(block.text)));
+  const sectionSegments = active ? segments.filter(item => readingSectionKey(item) === readingSectionKey(active)) : [];
+  const sectionEnd = sectionSegments[sectionSegments.length - 1];
   const target = targetPaperLink(roadmap);
   return <WorkbenchLayout page="paper_lens" actions={<>
     {target && <ResourceButton item={target} label={t("openSource")} />}
     {lens.latex_export?.pdf_file && <ResourceButton item={{ local_href: lens.latex_export.pdf_file }} label={t("pdf")} />}
     {lens.latex_export?.tex_file && <ResourceButton item={{ local_href: lens.latex_export.tex_file }} label={t("tex")} />}
   </>} context={<ContextPanel title={active?.section_title || active?.section_kind} claimId={claim?.id || null} anchorIds={binding.anchorIds} includeStudyAnchors={false}
-    evidence={claim?.anchor_ids.length ? [] : explanation?.evidence_refs}
-    recommendations={recommended.length ? <section className="detail-section"><h3>{t("recommended")}</h3>{recommended.map((r, i) => <div key={i}><p>{r.summary}</p>{(r.resources || []).map((item, j) => <ResourceButton key={j} item={item} />)}</div>)}</section> : undefined}>
-    <DetailBlock title={t("explanation")} text={explanation?.plain_meaning || claim?.statement} />
-    <DetailBlock title={t("why")} text={explanation?.why_it_matters} />
-    <DetailBlock title={t("method")} text={explanation?.method_note} />
+    evidence={claim?.anchor_ids.length ? [] : explanation?.evidence_refs}>
+    <div className="reading-position">{t("paragraph")} {segments.indexOf(active!) + 1} / {segments.length}</div>
+    {blocks.map(block => <DetailBlock key={block.key} title={t(block.key)} text={block.text} />)}
+    {!blocks.length && <Empty>{t("noSpecificExplanation")}</Empty>}
+    {common.length > 0 && <a className="shared-reading-link" href={`#shared-${encodeURIComponent(sectionEnd!.id)}`} onClick={event => {
+      event.preventDefault();
+      const detail = document.getElementById(`shared-${sectionEnd?.id}`) as HTMLDetailsElement | null;
+      if (detail) {
+        detail.open = true;
+        dismissContextDrawer(detail.id);
+        requestAnimationFrame(() => {
+          if (!document.querySelector("dialog")?.open) {
+            detail.scrollIntoView?.({ block: "nearest" });
+            detail.querySelector("summary")?.focus({ preventScroll: true });
+          }
+        });
+      }
+    }}>{t("sectionExplanation")}</a>}
   </ContextPanel>}>
     <div className="reading-workspace">
       <nav className="section-strip" aria-label={t("sections")}>{sections.map(s => <a key={s.id} href={`#segment-${encodeURIComponent(s.id)}`}
-        aria-current={active?.section_kind === s.section_kind ? "location" : undefined}>{s.section_title || s.section_kind}</a>)}</nav>
+        aria-current={active && readingSectionKey(active) === readingSectionKey(s) ? "location" : undefined}>{s.section_title || domainLabel(s.section_kind || "paragraph", language)}</a>)}</nav>
       <div className="paragraph-stream">
-        {segments.length ? segments.map((segment, index) => <article key={segment.id} id={`segment-${segment.id}`}
+        {segments.length ? segments.map((segment, index) => {
+          const endOfSection = !segments.slice(index + 1).some(item => readingSectionKey(item) === readingSectionKey(segment));
+          const endOfTitle = !segments.slice(index + 1).some(item => item.section_title === segment.section_title);
+          const common = shared.get(readingSectionKey(segment)) || [];
+          const recommendations = endOfTitle ? (lens.reading_recommendations || []).filter(item => item.section_title === segment.section_title) : [];
+          return <div className="reading-unit" key={segment.id}><article id={`segment-${segment.id}`}
           className={`paragraph-card ${active?.id === segment.id ? "active" : ""}`} data-section-kind={segment.section_kind}>
-          <div className="paragraph-heading"><span><FileText size={14} />{segment.section_title || segment.section_kind || t("paragraph")}</span>
+          <div className="paragraph-heading"><span><FileText size={14} />{index === 0 || readingSectionKey(segments[index - 1]) !== readingSectionKey(segment) ? segment.section_title || domainLabel(segment.section_kind || "paragraph", language) : `${t("paragraph")} ${index + 1}`}</span>
             <button type="button" className="paragraph-select" aria-label={`${t("selectParagraph")} ${index + 1}`} title={`${t("selectParagraph")} ${index + 1}`}
               aria-pressed={active?.id === segment.id} onClick={() => selectParagraph(segment)}><Focus size={16} /><span>{index + 1}</span></button>
           </div>
           <p className="original-paragraph">{segment.original_text}</p>
-        </article>) : <Empty>{t("noParagraphs")}</Empty>}
+        </article>
+        {endOfSection && common.length > 0 && <details className="section-shared-explanation" id={`shared-${segment.id}`}><summary>{t("sectionExplanation")}</summary>{common.map(block => <DetailBlock key={block.key} title={t(block.key)} text={block.text} />)}</details>}
+        {recommendations.length > 0 && <details className="section-recommendations"><summary>{t("recommended")}</summary>{recommendations.map((item, i) => <div key={i}><p>{item.summary}</p>{(item.resources || []).map((resource, j) => <ResourceButton key={j} item={resource} />)}</div>)}</details>}
+        </div>; }) : <Empty>{t("noParagraphs")}</Empty>}
       </div>
-      {claim && !roadmap.paper_map_disabled && <a className="reading-graph-link" href={pageHref("paper_map.html", claim.id)}>{t("graph")}</a>}
+      {claim && !roadmap.paper_map_disabled && <a className="reading-graph-link" href={pageHref("paper_map.html", claim.id)}><GitFork size={15} />{t("graph")}</a>}
     </div>
   </WorkbenchLayout>;
 }
