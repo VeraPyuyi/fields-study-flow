@@ -14,6 +14,8 @@ def offline_resources_for_goal(goal: str) -> list[Resource]:
         resources.extend(_yolo_catalog())
     if "ppo" in lowered or "trpo" in lowered:
         resources.extend(_rl_catalog())
+    for resource in resources:
+        resource.metadata["selection_origin"] = "offline_catalog"
     return resources
 
 

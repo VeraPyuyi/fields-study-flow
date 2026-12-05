@@ -1,11 +1,10 @@
-from pathlib import Path
 from importlib.resources import files
 
 from fields_study_flow.sources import SourceRegistry, default_registry_path
 
 
 def test_source_registry_loads_declared_platforms():
-    registry = SourceRegistry.from_yaml(Path("source-registry.yaml"))
+    registry = SourceRegistry.default()
 
     assert "github" in registry.sources
     assert "youtube" in registry.sources
@@ -21,15 +20,19 @@ def test_default_registry_is_packaged_with_library():
     assert "github" in registry.sources
 
 
-def test_packaged_registry_matches_root_registry():
+def test_registry_resolves_to_one_packaged_catalog(tmp_path, monkeypatch):
     packaged_registry = files("fields_study_flow").joinpath("source-registry.yaml")
 
     assert packaged_registry.is_file()
-    assert packaged_registry.read_text(encoding="utf-8") == Path("source-registry.yaml").read_text(encoding="utf-8")
+    # The default stays usable outside a source checkout and ignores unrelated files.
+    (tmp_path / "source-registry.yaml").write_text("sources: []", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert default_registry_path().read_bytes() == packaged_registry.read_bytes()
+    assert "github" in SourceRegistry.default().sources
 
 
 def test_source_registry_filters_by_language_and_policy():
-    registry = SourceRegistry.from_yaml(Path("source-registry.yaml"))
+    registry = SourceRegistry.default()
 
     zh_sources = registry.discover(language_preference="zh-only", source_policy="open")
     source_ids = {source.id for source in zh_sources}
@@ -42,7 +45,7 @@ def test_source_registry_filters_by_language_and_policy():
 
 
 def test_restricted_sources_are_excluded_for_open_policy():
-    registry = SourceRegistry.from_yaml(Path("source-registry.yaml"))
+    registry = SourceRegistry.default()
 
     open_sources = {source.id for source in registry.discover(language_preference="balanced", source_policy="open")}
 
@@ -76,7 +79,7 @@ sources:
 
 
 def test_source_registry_rejects_unknown_source_policy():
-    registry = SourceRegistry.from_yaml(Path("source-registry.yaml"))
+    registry = SourceRegistry.default()
 
     try:
         registry.discover(language_preference="balanced", source_policy="opne")

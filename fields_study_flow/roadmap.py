@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fields_study_flow.concepts import concept_id, tokenize
 from fields_study_flow.models import LearnerProfile, Resource
 
 
@@ -16,21 +17,55 @@ OUTPUT_FILES = [
 ]
 
 
+_GENERIC_GOAL_WORDS = frozenset({
+    "and", "for", "from", "how", "into", "learn", "learning", "read",
+    "study", "the", "understand", "using", "what", "with", "this", "that",
+})
+
+
 def build_roadmap(profile: LearnerProfile, resources: list[Resource]) -> dict[str, Any]:
     from fields_study_flow.prerequisites import order_resources, prerequisite_nodes, schedule
-    nodes = prerequisite_nodes(profile, resources)
-    ordered = order_resources(profile, nodes, resources)
+    automatic_origins = {"offline_catalog", "automatic_search"}
+    goal_terms = {term for term in tokenize(profile.goal)
+                  if len(term) > 2 and term not in _GENERIC_GOAL_WORDS}
+    seed = [resource for resource in resources
+            if resource.metadata.get("selection_origin") not in automatic_origins
+            or resource.metadata.get("target_paper")
+            or goal_terms.intersection(tokenize(resource.title + " " + " ".join(resource.concepts)))]
+    # Establish the scope from the goal, supplied resources and real matches.
+    # Ungrounded catalog suggestions cannot create new required topics.
+    nodes = prerequisite_nodes(profile, seed)
+    needed = {concept_id(node["id"]) for node in nodes if node["status"] == "required"}
+    included = {id(resource) for resource in seed}
+    while True:
+        needed.update(concept_id(dep) for resource in resources if id(resource) in included
+                      for dep in resource.prerequisites)
+        providers = {id(resource) for resource in resources
+                     if any(concept_id(concept) in needed for concept in resource.concepts)}
+        if providers <= included:
+            break
+        included.update(providers)
+    selected = [resource for resource in resources if id(resource) in included]
+    ordered = order_resources(profile, nodes, selected)
+    deferred = [resource for resource in resources if id(resource) not in included]
     phases = _build_phases(profile, ordered)
+    checkpoints = _checkpoints(profile) if ordered or nodes else []
+    timeline = schedule(profile, nodes, ordered)
+    if not ordered and not nodes:
+        # An unmatched topic isn't a zero-hour learning plan.
+        timeline.update(estimated_hours=None, total_weeks=None, deadline_feasible=None)
     for index, phase in enumerate(phases):
-        phase['checkpoints'] = [_checkpoints(profile)[min(index, 2)]]
+        phase["checkpoints"] = [checkpoints[min(index, 2)]] if checkpoints else []
     return {
         'prerequisites': nodes,
-        'schedule': schedule(profile, nodes, ordered),
+        'schedule': timeline,
         "title": _title(profile),
         "profile": profile.to_dict(),
         "outputs": OUTPUT_FILES.copy(),
         "phases": phases,
-        "checkpoints": _checkpoints(profile),
+        "checkpoints": checkpoints,
+        "resource_match": "matched" if ordered else "no_matching_resources",
+        "supplemental_resources": [resource.to_dict() for resource in deferred],
         "safety_policy": [
             "Use official APIs, open resources, or user-provided URLs.",
             "Do not bypass login, scrape restricted pages, or download videos.",
@@ -79,6 +114,13 @@ def render_markdown(roadmap: dict[str, Any]) -> str:
             "",
         ]
     )
+    if roadmap.get("resource_match") == "no_matching_resources":
+        notes = {
+            "zh-CN": "没有找到与目标直接相关的资源。下方若有先修，来自目标本身，而非无关候选。",
+            "en": "No matching resources were found. Any prerequisites below come from the goal, not unrelated suggestions.",
+            "bilingual": "No matching resources were found. / 没有找到与目标直接相关的资源。",
+        }
+        lines.extend([notes.get(profile["output_language"], notes["en"]), ""])
     for phase in roadmap["phases"]:
         lines.extend([f"### {phase['name']}", phase["objective"], ""])
         for checkpoint in phase.get('checkpoints', []):
@@ -123,7 +165,7 @@ def _build_phases(profile: LearnerProfile, resources: list[Resource]) -> list[di
         return [
             {
                 "name": _phase_name(profile, "Phase 1", "阶段 1", "Foundation"),
-                "objective": _objective(profile, "Establish prerequisites before collecting resources.", "先补齐关键前置知识。"),
+                "objective": _objective(profile, "Add relevant source material before planning further.", "先补充与目标相关的材料。"),
                 "resources": [],
             }
         ]

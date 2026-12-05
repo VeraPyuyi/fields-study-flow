@@ -13,7 +13,7 @@ from fields_study_flow.models import LearnerProfile, Resource
 from fields_study_flow.offline_catalog import offline_resources_for_goal
 from fields_study_flow.ranking import rank_resources
 from fields_study_flow.roadmap import build_roadmap
-from fields_study_flow.sources import SourceRegistry
+from fields_study_flow.sources import SourceRegistry, adapter_status
 
 DISALLOWED_URL_TERMS = (
     "z-lib",
@@ -90,7 +90,7 @@ def discoverSources(
         "output_language": normalize_output_language(outputLanguage),
         "resource_language_preference": str(normalize_resource_language_preference(resourceLanguagePreference)),
         "region": region,
-        "sources": [{**source.to_dict(), "adapter_status": "implemented" if source.id in {"arxiv", "github"} else "link-only"} for source in sources],
+        "sources": [{**source.to_dict(), "adapter_status": adapter_status(source.id)} for source in sources],
     }
 
 
@@ -111,6 +111,7 @@ def searchResources(
     resources = rank_resources(resources, profile)
     return {
         **result,
+        # Compatibility field: query suggestions, not an execution receipt.
         "queries": build_language_queries(query, languagePreference),
         "filters": filters or {},
         "resources": [resource.to_dict() for resource in resources],
