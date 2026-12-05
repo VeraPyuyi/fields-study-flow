@@ -2,28 +2,40 @@
 
 简体中文 | [English](README.md)
 
-**把自己用 AI 做出的研究讲懂、讲清，也知道结论哪里站不住。** 把你愿意分享的草稿、实验表或证明交给 `research-study` Skill。它先用一个小例子说明问题，再回到原始证据，区分数据真的说明什么和作者想据此推断什么。
+**先动手做 AI for Science，再沿着自己的结果学科学。** [`research-study` Skill](skills/research-study/SKILL.md) 主打两种场景：
 
-## 从自己的材料开始
+- **结果跑通了，但研究做到了自己不熟的领域。** 代码能跑、曲线对上了，或者指标涨了，可你还说不清这在对应学科里意味着什么。Skill 带你回到实验、假设和原始证据，弄清哪些结论站得住，哪些只是看起来像。
+- **想先做一轮 AI for Science，再回来补课。** 不必先学完整门学科。先做一个小实验、仿真或数据分析，再拿着草稿、输出或笔记来学：为了读懂眼前这个现象，我现在最该补哪几个概念？不需要等到结果漂亮。
 
-1. 在当前仓库运行 `python -m pip install -e .`，然后把 [research-study Skill](skills/research-study/SKILL.md) 加到支持 Skill 的 Agent。
-2. 在 Agent 里选择材料，直接说：「我是初学者，讲懂这项研究，再告诉我面试可能问什么、怎么结合证据回答。」
-3. **不用先写 JSON 清单或题册。** 这个入口由宿主读取你选中的材料。不会自动查阅私人聊天；你愿意提供的学习摘要可以用来调整哪些概念需要从头讲。
+不是跳过科学，而是让自己做出来的东西告诉你，接下来该学什么。
 
-默认直接讲解。只有你主动选择模拟时，才先问后答。HR 面练习说清自己的贡献；技术面练习解释证据、假设和边界。这两种都不会把 AI 或同事做过的事说成你做的。
+## 它帮你弄懂什么？
+
+- **科学问题。** 想解释、测量或预测的现象是什么？不用这个方法，难在哪里？
+- **AI 在哪里起作用。** 它是在加速仿真、估计难以直接测量的量，还是提出待验证的假设？哪些物理或数学假设仍然不能省？
+- **证据能支持什么。** 实验在比较什么？哪些条件保持不变？换一种条件，结论还站得住吗？
+
+比如，你用神经网络预测热量怎么扩散。先不讲网络结构，想象关掉加热器后，一块热斑怎样向周围扩散、慢慢变凉。再回到实验：模型是在见过的热源布局上预测得准，还是换了布局也准？前者的低误差不能证明后者。Skill 会指回真实的测试设置和结果表，帮你看清论文验证了哪一件事。
+
+## 用自己的研究上手
+
+1. 把 [`skills/research-study/`](skills/research-study/) 复制到你的研究项目对应的 Skill 目录：
+   - [Codex](https://developers.openai.com/api/reference/cli)：`.agents/skills/research-study/`，在 CLI 里用 `$research-study` 调用。
+   - [Claude Code](https://code.claude.com/docs/en/skills)：`.claude/skills/research-study/`，用 `/research-study` 调用。
+2. 让客户端读取你选中的文件。一份草稿和一张结果表就可以开始；这条路径不用装 Python，也不用写 JSON 清单或题册。
+3. 可以直接问：「先讲清科学问题，再讲 AI 在哪一步起作用、为什么。用个小例子帮我建立直觉，再讲数学。最后指给我看主结论的证据，以及这些证据还不能证明什么。」
+
+默认直接讲解，不会先出题。你可以提供一段自己已掌握的知识，让它只补真正缺的那一块；它默认不查私人聊天。**面试是可选场景**：需要时可以让它讲解 HR 和技术面可能怎么追问、怎样结合证据回答。只有主动要求模拟，才会先问后答。
 
 ## 跑一个离线示例
 
+在本仓库运行：
+
 ```sh
-fields-study-flow research guide examples/research-case/ecology/case.json examples/research-case/ecology/guide.json
+python -m pip install -e .
+fields-study-flow research guide examples/research-case/ecology/case.json examples/research-case/ecology/guide.json --language zh
 ```
 
-这里用的是人工准备的案例和题册，不是自动论文解析。[研究案例指南](docs/RESEARCH_CASE.md)还包括证据检查、相同均值但不同研究设计的对照示例、模拟面试和可选学习档案。工具核对材料版本与位置，不替你判定科学结论是否成立。
+这是一个人工构造的案例：同样的昆虫访问量均值差，遮阴的分配方式不同，证据能支持的结论也不同。CLI 读取准备好的案例，不会自动解析任意论文或替你判断结论真伪。[研究案例指南](docs/RESEARCH_CASE.md)还有证据核对、模拟面试和本地学习档案的用法。
 
-## 可选：补基础
-
-- [AI/CS 学习路线与兼容命令](docs/ROADMAP.md)保留 `roadmap`、`paper`、`explain-paper` 和导出。
-- [MCP 文档](docs/MCP.md)和[可复现安装](docs/REPRODUCIBILITY.md)提供编辑器连接和环境配置。
-- 开发：`python -m pip install -e ".[dev]"`，然后运行 `python -m pytest -q`。
-
-MIT 许可证，见 [LICENSE](LICENSE)。
+[AI/CS 学习路线与兼容命令](docs/ROADMAP.md) · [MCP](docs/MCP.md) · [可复现安装](docs/REPRODUCIBILITY.md) · [MIT 许可证](LICENSE)
