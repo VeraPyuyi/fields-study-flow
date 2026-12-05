@@ -1,5 +1,11 @@
 # fields-study-flow
 
+## 检查自己的研究证据（实验功能）
+
+运行 `fields-study-flow research inspect examples/research-case/ecology/case.json`。离线证据卡按指定版本回查 Markdown/TSV 中的证据，标出缺失与版本不匹配，不判定研究结论是否成立。参见[案例指南](docs/RESEARCH_CASE.md)。
+
+[research-study Skill](skills/research-study/SKILL.md) 默认直接讲解并示范回答，可选 HR 或技术模拟，也可用你指定的学习档案调整背景铺垫。[离线示例](docs/RESEARCH_CASE.md#study-and-interview-guide--讲解与模拟面试)。
+
 ## 给初学者讲一篇论文
 
 对宿主 Agent 说：“我是初学者，请按动机—方法—实验—效果（结果）—不足—展望详细讲解，不要小标题或列表，尽量用成段文字。”`paper-roadmap` skill 会调用 `explainPaper` 整理证据，再由宿主核实材料、生成自然精讲。六个论述阶段可以各有多段，不强制六段或固定字数。

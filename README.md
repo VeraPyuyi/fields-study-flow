@@ -1,5 +1,11 @@
 # fields-study-flow
 
+## Inspect your own research evidence (experimental)
+
+Run `fields-study-flow research inspect examples/research-case/ecology/case.json`. The offline case links claims to explicitly pinned Markdown/TSV anchors, flags missing or changed sources, and does not judge whether a claim is true. See [the research case guide](docs/RESEARCH_CASE.md).
+
+Use the [research-study Skill](skills/research-study/SKILL.md) for direct explanations with worked interview questions, or opt in to HR/technical mock practice. [Try the offline guide example](docs/RESEARCH_CASE.md#study-and-interview-guide--讲解与模拟面试).
+
 ## Explain a paper to a beginner
 
 Ask your host agent: “Explain this paper to a beginner in connected prose, with no headings or lists, following motivation, method, experiments, results, limitations and outlook.” The `paper-roadmap` skill calls `explainPaper` to organize evidence, then the host checks the supplied material and writes the natural explanation. Stages may span multiple paragraphs; length follows evidence and learning needs.

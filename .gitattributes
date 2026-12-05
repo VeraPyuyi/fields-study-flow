@@ -1,0 +1,5 @@
+
+# Evidence manifests pin the exact bytes of these teaching fixtures.
+examples/research-case/**/*.md text eol=lf
+examples/research-case/**/*.tsv text eol=lf
+examples/research-case/**/*.json text eol=lf

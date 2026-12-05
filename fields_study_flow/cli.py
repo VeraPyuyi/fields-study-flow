@@ -17,6 +17,11 @@ from fields_study_flow.sources import SourceRegistry
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "research":
+        try:
+            return _research_inspect(args) if args.research_command == "inspect" else _research_guide(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     if args.command == 'explain-paper':
         try:
             return _explain_paper(args)
@@ -84,7 +89,61 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument('--language', default='zh')
     explain.add_argument('--text-file', help='User supplied UTF-8 body paragraphs; disables URL fetching')
     explain.add_argument('--json', action='store_true')
+    research = subparsers.add_parser("research", help="Study a version-pinned local research case.")
+    research_sub = research.add_subparsers(dest="research_command", required=True)
+    inspect = research_sub.add_parser("inspect", help="Check a case manifest and its evidence anchors offline.")
+    inspect.add_argument("manifest", type=Path)
+    inspect.add_argument("--language", choices=("zh", "en"), default="zh")
+    inspect.add_argument("--json", action="store_true")
+    inspect.add_argument("--show-excerpts", action="store_true", help="Include short local source excerpts.")
+    guide = research_sub.add_parser("guide", help="Explain likely questions or practice without seeing answers.")
+    guide.add_argument("manifest", type=Path)
+    guide.add_argument("guide", type=Path, help="Curated, revision-pinned question deck")
+    guide.add_argument("--language", choices=("zh", "en"), default="zh")
+    guide.add_argument("--mode", choices=("explain", "hr", "technical"), default="explain")
+    guide.add_argument("--profile", type=Path, help="Optional local, user-approved learner profile")
+    guide.add_argument("--question", help="Select one question ID")
+    guide.add_argument("--interactive", action="store_true", help="Reveal a worked answer only after a local reply")
+    guide.add_argument("--json", action="store_true")
     return parser
+
+
+def _research_inspect(args: argparse.Namespace) -> int:
+    from fields_study_flow.research_case import inspect_case, render_case
+
+    result = inspect_case(args.manifest, show_excerpts=args.show_excerpts)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_case(result, language=args.language))
+    return 0
+
+
+def _research_guide(args: argparse.Namespace) -> int:
+    from fields_study_flow.research_guide import build_guide, render_guide
+
+    if args.interactive and (args.mode == "explain" or args.json):
+        raise ValueError("--interactive requires hr or technical mode and plain text")
+    kwargs = {"language": args.language, "question_id": args.question, "profile": args.profile}
+    result = build_guide(args.manifest, args.guide, mode=args.mode, **kwargs)
+    if args.interactive and len(result["items"]) != 1:
+        raise ValueError("--interactive requires selecting one question with --question")
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_guide(result))
+    if args.interactive:
+        item = result["items"][0]
+        if item["state"] != "ready":
+            return 0
+        prompt = "你的回答（留空跳过，不保存）： " if args.language == "zh" else "Your answer (blank skips; not saved): "
+        print(prompt, end="", flush=True)
+        answer = sys.stdin.readline(4097)
+        if len(answer) > 4096:
+            raise ValueError("Answer is too long for one practice turn")
+        if answer.strip():
+            verified = build_guide(args.manifest, args.guide, language=args.language, mode="explain",
+                                   profile=args.profile, question_id=item["id"])
+            if (verified["manifest_sha256"] != result["manifest_sha256"] or
+                    verified["guide_sha256"] != result["guide_sha256"] or
+                    verified["items"][0].get("question") != item.get("question")):
+                raise ValueError("Question or manifest changed; start a fresh practice turn")
+            print("\n" + render_guide(verified))
+    return 0
 
 
 def _explain_paper(args: argparse.Namespace) -> int:

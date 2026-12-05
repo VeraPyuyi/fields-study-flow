@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "case_id": "ecology-shade",
+  "manifest_sha256": "b45737d4728cf6ac7d4e88e437d85c1bb5695be4c123837e68194f43d798c22f",
+  "items": [
+    {
+      "id": "plain-summary",
+      "role": "hr",
+      "topic": "overview",
+      "claim_ids": [
+        "observed-difference",
+        "causal-overreach"
+      ],
+      "question": {
+        "zh": "一句话讲清这个项目：你们看到了什么？",
+        "en": "Explain the project in one sentence: what did you observe?"
+      },
+      "tests": {
+        "zh": "能不能把问题、发现和限制讲给非技术听众。",
+        "en": "Whether you can explain the question, finding, and limit to a nontechnical listener."
+      },
+      "intuition": {
+        "zh": "想象一边是问题，一边是你真的量到的东西；两者不要合成一句因果断言。",
+        "en": "Picture the question on one side and what you actually measured on the other."
+      },
+      "worked_answer": {
+        "zh": "研究想知道遮阴是否影响昆虫来访。在这份合成案例中，两个不同公园的平均来访次数分别为 10 和 8；这是观察差异，还不能归因为遮阴。",
+        "en": "The project asks whether shade affects insect visits. In this synthetic case, two different parks averaged 10 and 8 visits; that is a descriptive difference, not an effect attributable to shade."
+      }
+    },
+    {
+      "id": "personal-contribution",
+      "role": "hr",
+      "topic": "contribution",
+      "claim_ids": [
+        "causal-overreach"
+      ],
+      "question": {
+        "zh": "AI 做了什么？有什么决定是你自己做的？",
+        "en": "What did the AI do, and what decision was yours?"
+      },
+      "tests": {
+        "zh": "能否区分人与 AI 的实际行为，并举出可核对的例子。",
+        "en": "Whether you can distinguish actual human and AI work and give checkable examples."
+      },
+      "intuition": {
+        "zh": "把 AI 写报告和人发现问题想成两列，不要把一列里的动作搬到另一列。",
+        "en": "Imagine two columns, for AI actions and for human actions; do not move an action between them."
+      },
+      "worked_answer": {
+        "zh": "用你确实做过的事填空：「AI 负责___；我亲自检查了___；目前没有验证___。」例如仅在你确实看过原表与方法时，可以说你核对了均值并发现园区和遮阴无法分开。这个案例本身不能证明你做过这些。",
+        "en": "Fill in only actions that took place: “AI did ___; I personally checked ___; we have not verified ___.” If you did inspect the table and design, describe that check and the park-level confound. The fixture does not establish who did it."
+      }
+    },
+    {
+      "id": "same-means",
+      "role": "technical",
+      "topic": "causal-design",
+      "claim_ids": [
+        "observed-difference",
+        "causal-overreach"
+      ],
+      "question": {
+        "zh": "遮阴组 8，无遮阴组 10。为什么不能说遮阴使访问量下降了 20%？",
+        "en": "The shaded mean is 8 and the open mean is 10. Why is this not a 20% causal reduction?"
+      },
+      "tests": {
+        "zh": "区分算得对的相对差异和未经验证的因果解释。",
+        "en": "Distinguishing a correctly calculated contrast from an unsupported causal explanation."
+      },
+      "intuition": {
+        "zh": "想象把两个公园的遮阴交换，而花种和数量完全不动：原来的表格告诉我们交换以后会怎样吗？",
+        "en": "Imagine swapping shade between parks while leaving the flowers untouched. Does the existing table tell you what would happen?"
+      },
+      "worked_answer": {
+        "zh": "(8−10)/10 是 −20%。然而公园和遮阴条件完全重合，花量等差异也可能解释结果。现有数据支持两个公园在这些观测中的差异，不能识别遮阴效应。",
+        "en": "(8−10)/10 is −20%. But shade and park identity coincide, and differences such as flower abundance could explain the result. The data support a descriptive contrast, not the effect of shade."
+      }
+    },
+    {
+      "id": "more-plots",
+      "role": "technical",
+      "topic": "causal-design",
+      "claim_ids": [
+        "causal-overreach"
+      ],
+      "question": {
+        "zh": "两个公园都再观察 100 个样地，能解决问题吗？",
+        "en": "Would observing 100 more plots in each park fix the design?"
+      },
+      "tests": {
+        "zh": "能否区分增加数据量和改变比较设计。",
+        "en": "Whether you distinguish more measurements from a better assignment design."
+      },
+      "intuition": {
+        "zh": "反复测量同一把尺子，能减小读数噪声，却不会修好刻度偏差。",
+        "en": "Repeated readings can reduce readout noise; they do not fix a miscalibrated ruler."
+      },
+      "worked_answer": {
+        "zh": "不能。更多样地可以提高两个公园各自均值的精度，却不拆开遮阴和园区差异。可在多个公园内设置匹配样地、随机赋予遮阴，并固定观察时间。",
+        "en": "No. More plots can improve precision within each park, but not separate shade from park differences. A better design randomizes shade within matched plots in several parks, with the same observation duration."
+      }
+    }
+  ]
+}
