@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "case_id": "ecology-randomized",
+  "manifest_sha256": "ecaa1863053613705233d7aa35cefdec32d861e1d3065656537df3e5d071a322",
+  "items": [
+    {
+      "id": "what-changed",
+      "role": "technical",
+      "topic": "causal-design",
+      "claim_ids": [
+        "paired-estimate"
+      ],
+      "question": {
+        "zh": "两组均值仍是 10 和 8，但这次每个公园里随机给配对样地之一加遮阴。你现在能多说什么？",
+        "en": "The means are again 10 and 8, but one matched plot in each park was randomly shaded. What can you now say?"
+      },
+      "tests": {
+        "zh": "看分配方法有没有变，不只看数字；解释估量及其不确定性。",
+        "en": "Looking beyond the means to the assignment, estimand and uncertainty."
+      },
+      "intuition": {
+        "zh": "原来是在比较两个公园。现在每个公园都贡献一组“遮阴对无遮阴”的小对比，再把四个对比平均。",
+        "en": "Instead of comparing two parks, take one shaded-versus-open contrast inside each park and average the four contrasts."
+      },
+      "worked_answer": {
+        "zh": "按园区配对的差是 −1、−2、−2、−3，平均 −2 次。组内随机分配使这个对比在无干扰、同观察时间下可以用来估计这批样地的遮阴效应。只有四对，不能断言非零，更不能代表所有公园。",
+        "en": "The paired differences are −1, −2, −2, and −3, averaging −2 visits. Within-park randomization supports a causal estimate for these plots under no spillover and equal observation time. Four pairs are too little to declare a nonzero effect or generalize to all parks."
+      }
+    }
+  ]
+}

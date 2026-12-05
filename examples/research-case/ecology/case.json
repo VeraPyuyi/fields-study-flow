@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "case_id": "ecology-shade",
+  "title": "Shade and insect visits (synthetic)",
+  "artifacts": [
+    {
+      "id": "draft",
+      "kind": "markdown",
+      "path": "draft.md",
+      "sha256": "f70f81416ea529b4a882f7d019e275ef7014bf84ff39f71957c0e89118cf351a"
+    },
+    {
+      "id": "results",
+      "kind": "tsv",
+      "path": "results.tsv",
+      "sha256": "d2239b93d4a9f36a62d3bb1cb37d5cc6fd39b6991fa8d8b33423c33d3dab8e9d"
+    },
+    {
+      "id": "method",
+      "kind": "markdown",
+      "path": "method.md",
+      "sha256": "2a53b171f8a67bb41ef95dd5a80ccabed70f7be70c0f2620788b4a75afdbdead"
+    }
+  ],
+  "claims": [
+    {
+      "id": "observed-difference",
+      "kind": "empirical",
+      "statement": "The observed park means were 10 (open) and 8 (shade).",
+      "scope": "Descriptive comparison of these two parks only.",
+      "evidence": [
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "mean_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "mean_visits"
+          }
+        }
+      ]
+    },
+    {
+      "id": "causal-overreach",
+      "kind": "empirical",
+      "statement": "Adding shade caused a 20% decline in visits.",
+      "scope": "Causal claim in the draft, not established by the table.",
+      "assumptions": [
+        "The comparison would need credible control for park-level differences."
+      ],
+      "evidence": [
+        {
+          "artifact": "draft",
+          "relation": "mentions",
+          "anchor": {
+            "line": 3
+          }
+        },
+        {
+          "artifact": "method",
+          "relation": "challenges",
+          "anchor": {
+            "line": 3,
+            "end_line": 4
+          }
+        }
+      ]
+    }
+  ]
+}

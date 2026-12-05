@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "case_id": "ecology-randomized",
+  "title": "Randomized shade comparison (synthetic transfer)",
+  "artifacts": [
+    {
+      "id": "design",
+      "kind": "markdown",
+      "path": "design.md",
+      "sha256": "ceab88a39d42c74ea2cdaacc10ddba1a66fc91be286698878de64f8263e4fac1"
+    },
+    {
+      "id": "results",
+      "kind": "tsv",
+      "path": "results.tsv",
+      "sha256": "2f1dfe552d7c517328ea02b742175ea3d3e5ce2f2ea83c194b33ddebb0f042a1"
+    }
+  ],
+  "claims": [
+    {
+      "id": "paired-estimate",
+      "kind": "empirical",
+      "statement": "In this synthetic experiment the within-pair mean contrast is −2 visits over the stated period.",
+      "scope": "Four sampled plot pairs only; not proof of a nonzero result or an estimate for all parks.",
+      "assumptions": [
+        "One randomly assigned shaded plot per pair, no spillover, equal observation duration."
+      ],
+      "evidence": [
+        {
+          "artifact": "design",
+          "relation": "supports",
+          "anchor": {
+            "line": 3,
+            "end_line": 5
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "open_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "shaded_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "open_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "shaded_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 3,
+            "column": "open_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 3,
+            "column": "shaded_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 4,
+            "column": "open_visits"
+          }
+        },
+        {
+          "artifact": "results",
+          "relation": "supports",
+          "anchor": {
+            "row": 4,
+            "column": "shaded_visits"
+          }
+        }
+      ]
+    }
+  ]
+}
