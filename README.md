@@ -9,6 +9,11 @@
 
 The point isn't to skip the science. It's to use a concrete result or attempt to figure out what science you need to learn next.
 
+## Two ways to use it
+
+- **AI for Science interview.** Bring a project you've worked on. Learn what a recruiter or technical interviewer might ask, what each question tests, and how to answer from your evidence. Try: “Why use a learned surrogate instead of the numerical solver? What did I personally verify?” Worked answers come first; ask for a mock interview if you want to practise without seeing them.
+- **Research update for your supervisor.** Turn a draft and a results table into a short lab update: the scientific question, why you chose the method, what the strongest result actually supports, where it might fail, and what you'd check next. Try: “Help me give a five-minute update. Point me to one figure and prepare me for questions about whether the result generalizes to new heat-source layouts.”
+
 ## What does it help you understand?
 
 - **The scientific question.** What phenomenon are we trying to explain, measure, or predict? Why is it hard without this method?
@@ -25,7 +30,7 @@ For example, suppose a neural model predicts how heat spreads. Instead of starti
 2. Give the host access to the specific files you want it to read. A draft and one results table are enough to start; no Python install, JSON manifest, or question deck is required for this path.
 3. Try: “Explain the scientific problem first, then what the AI is doing and why. Use one small example before introducing the math. Point me to the evidence for the main result and tell me what it doesn't establish.”
 
-The default is a direct explanation, not a quiz. An optional summary of what you already know helps the Skill choose which concepts to unpack; it does not search private chats by default. For **optional interview prep**, ask for likely HR or technical questions and evidence-based worked answers. To practise independently, explicitly request a mock interview.
+The default is a direct explanation, not a quiz. An optional summary of what you already know helps the Skill choose which concepts to unpack; it does not search private chats by default.
 
 ## Try a curated example offline
 
