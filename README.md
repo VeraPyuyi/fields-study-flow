@@ -32,6 +32,10 @@ For example, suppose a neural model predicts how heat spreads. Instead of starti
 
 The default is a direct explanation, not a quiz. An optional summary of what you already know helps the Skill choose which concepts to unpack; it does not search private chats by default.
 
+## Use a smaller skill directly
+
+Keep `research-study` as your main entry point, or install only the narrower skills you need, such as `research-evidence`, `research-interview`, or `research-briefing`. See [all ten skills and how to install them](docs/RESEARCH_SKILLS.md).
+
 ## Try a curated example offline
 
 From this repository:
