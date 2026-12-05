@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 
 from fields_study_flow.models import Resource
 from fields_study_flow.offline_catalog import offline_resources_for_goal
+from fields_study_flow.sources import LIVE_SOURCES
 
 
 @dataclass
@@ -186,7 +187,7 @@ class SearchService:
             reasons.append('Explicit offline catalog; curated suggestions, not live query matches')
         else:
             for source in selected:
-                if source not in {'arxiv', 'github'}:
+                if source not in LIVE_SOURCES:
                     reasons.append(f'{source}: adapter unavailable')
                     continue
                 pages = max(1, min(10, int(filters.get('pages', 1))))
@@ -206,6 +207,9 @@ class SearchService:
         for resource in resources:
             unique.setdefault(resource['metadata'].get('id', resource['url']), resource)
         resources = list(unique.values())
+        if not offline:
+            for resource in resources:
+                resource["metadata"]["selection_origin"] = "automatic_search"
         for field in ('type', 'language', 'difficulty'):
             if filters.get(field):
                 resources = [r for r in resources if r[field] == filters[field]]

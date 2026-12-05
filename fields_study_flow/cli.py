@@ -11,7 +11,7 @@ from fields_study_flow.models import LearnerProfile, Resource
 from fields_study_flow.offline_catalog import offline_resources_for_goal
 from fields_study_flow.ranking import rank_resources
 from fields_study_flow.roadmap import build_roadmap, write_outputs
-from fields_study_flow.sources import SourceRegistry
+from fields_study_flow.sources import SourceRegistry, adapter_status
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,12 +80,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     export = subparsers.add_parser("export", help="Export an existing roadmap JSON.")
     export.add_argument("--input", default="fields-study-flow-output/roadmap.json")
-    export.add_argument("--format", choices=["markdown", "json", "anki"], default="json")
+    export.add_argument("--format", choices=["markdown", "json", "anki"], default="json",
+                        help="anki is the legacy resource-list CSV, not a generated flashcard deck.")
     export.add_argument("--output-dir", default="fields-study-flow-export")
 
     explain = subparsers.add_parser('explain-paper', help='Organize offline evidence for a beginner explanation.')
     explain.add_argument('--url', required=True, help='Public arXiv URL or local UTF-8 text/metadata JSON file')
-    explain.add_argument('--level', default='beginner')
+    explain.add_argument('--level', default='beginner', help='Host teaching hint; does not change offline extraction.')
     explain.add_argument('--language', default='zh')
     explain.add_argument('--text-file', help='User supplied UTF-8 body paragraphs; disables URL fetching')
     explain.add_argument('--json', action='store_true')
@@ -216,7 +217,8 @@ def _ingest_url(args: argparse.Namespace) -> int:
 def _discover_sources(args: argparse.Namespace) -> int:
     registry = SourceRegistry.default()
     sources = registry.discover(language_preference=args.language, source_policy=args.source_policy)
-    print(json.dumps([source.to_dict() for source in sources], ensure_ascii=False, indent=2))
+    print(json.dumps([{**source.to_dict(), "adapter_status": adapter_status(source.id)} for source in sources],
+                     ensure_ascii=False, indent=2))
     return 0
 
 
@@ -234,13 +236,16 @@ def _export(args: argparse.Namespace) -> int:
         target = output_dir / "roadmap.md"
         target.write_text(render_markdown(data), encoding="utf-8")
     else:
+        import csv
+
         data = json.loads(source.read_text(encoding="utf-8"))
         target = output_dir / "anki.csv"
-        cards = ["front,back"]
-        for phase in data.get("phases", []):
-            for resource in phase.get("resources", []):
-                cards.append(f"\"{resource['title']}\",\"{resource['why_recommended']}\"")
-        target.write_text("\n".join(cards) + "\n", encoding="utf-8")
+        with target.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["front", "back"])
+            for phase in data.get("phases", []):
+                for resource in phase.get("resources", []):
+                    writer.writerow([resource["title"], resource["why_recommended"]])
     print(target.resolve())
     return 0
 
@@ -271,22 +276,6 @@ def _parse_levels(values: list[str]) -> dict[str, str]:
         key, level = value.split("=", 1)
         levels[key.strip()] = level.strip()
     return levels
-
-
-def _filter_resources_by_sources(resources: list[Resource], selected_sources: set[str], registry: SourceRegistry) -> list[Resource]:
-    allowed = set(selected_sources)
-    for source_id in selected_sources:
-        source = registry.sources.get(source_id)
-        if not source:
-            continue
-        allowed.add(source.category)
-        if source.category == "course" or source.category.startswith("course-"):
-            allowed.add("course")
-        if source.category == "video" or source.category.startswith("video-"):
-            allowed.add("video")
-        if source.category == "academic":
-            allowed.add(source.id)
-    return [resource for resource in resources if resource.source in allowed]
 
 
 def _paper_resource_from_url(url: str) -> Resource:
