@@ -2,7 +2,12 @@
 
 [简体中文](README.zh-CN.md) | English
 
-**A learning skill for AI for Science.** Understand the science behind your AI-assisted research, even when the scientific domain is new to you. The [`research-study` Skill](skills/research-study/SKILL.md) starts from a concrete example, teaches the background you need, and takes you back to the original evidence so you can explain what the result does and does not show.
+**Do the research first. Learn the science from what you made.** The [`research-study` Skill](skills/research-study/SKILL.md) is for two moments in AI for Science:
+
+- **The result works, but the research has moved beyond your field.** The code runs, a curve matches, or a metric improves. What does that mean in the underlying science? The Skill helps you trace the result back to the experiment, the assumptions, and the limits of the evidence.
+- **You want to try AI for Science before studying the whole field.** Start with a small experiment, simulation, or analysis. Bring the draft, output, or notes you have, and learn the concepts that explain what you just saw. You don't need a polished result to start.
+
+The point isn't to skip the science. It's to use a concrete result or attempt to figure out what science you need to learn next.
 
 ## What does it help you understand?
 
