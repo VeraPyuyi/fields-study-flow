@@ -7,6 +7,25 @@ description: Learn the science behind your AI-assisted research from selected ar
 
 Use this skill when a user asks to understand their own AI-assisted paper, report, experiment, or proof, or to prepare for an AI for Science interview, supervisor update, or lab meeting about it. For third-party papers without a personal research case, use the existing paper-roadmap skill when available.
 
+## Route to the smallest useful skill
+
+Start from what the learner needs now. For general understanding, lead with the question and one result, then use only the modules that resolve a real gap. For interview or lab updates, deliver the requested format first; keep deeper checks as supporting material. These are independent skills, not ten steps that must all run.
+
+| Need | Skill |
+| --- | --- |
+| Identify the scientific question and AI's role | [research-frame](../research-frame/SKILL.md) |
+| Tie claims to exact evidence | [research-evidence](../research-evidence/SKILL.md) |
+| Find and teach the minimum missing background | [research-prerequisites](../research-prerequisites/SKILL.md) |
+| Explain the method or proof mechanism | [research-method](../research-method/SKILL.md) |
+| Audit evidence strength and design one next check | [research-validate](../research-validate/SKILL.md) |
+| Teach through a concrete example and return to the source | [research-explain](../research-explain/SKILL.md) |
+| Test transfer to a new case | [research-transfer](../research-transfer/SKILL.md) |
+| Study worked interview answers | [research-interview](../research-interview/SKILL.md) |
+| Practise a mock interview without seeing the answer | [research-mock](../research-mock/SKILL.md) |
+| Prepare a supervisor or lab update | [research-briefing](../research-briefing/SKILL.md) |
+
+If the matching sibling skill is installed, use its instructions and pass only the necessary facts and source locations. Do not require subagents or assume the host can chain skills automatically. If only this entry skill is installed, use the steps below directly.
+
 ## Choose the mode
 
 - **Default: direct explanation.** Start with the scientific problem and the result, not a questionnaire. Match the requested audience and purpose. If the user only asks to understand the research, do not force interview questions or a report.

@@ -32,6 +32,10 @@
 
 默认直接讲解，不会先出题。你可以提供一段自己已掌握的知识，让它只补真正缺的那一块；它默认不查私人聊天。
 
+## 只用你需要的元 Skill
+
+`research-study` 仍是总入口。也可以只安装需要的元 Skill，例如只核对证据用 `research-evidence`，准备面试用 `research-interview`，给导师汇报用 `research-briefing`。[查看十个元 Skill 和安装方式](docs/RESEARCH_SKILLS.md)。
+
 ## 跑一个离线示例
 
 在本仓库运行：
