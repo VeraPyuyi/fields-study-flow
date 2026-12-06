@@ -72,10 +72,40 @@ def test_legacy_anki_export_escapes_titles_and_multiline_reason(tmp_path):
 
 def test_discover_cli_and_mcp_label_live_and_link_only(capsys):
     from fields_study_flow.mcp_tools import discoverSources
+    from fields_study_flow.sources import (
+        ADAPTER_MODES,
+        CATALOG_LINK_SOURCES,
+        CONDITIONAL_API_SOURCES,
+        LIVE_SOURCES,
+        SourceRegistry,
+        adapter_mode,
+        adapter_status,
+    )
 
     assert main(["discover-sources", "--goal", "data", "--source-policy", "all"]) == 0
-    cli = {s["id"]: s["adapter_status"] for s in json.loads(capsys.readouterr().out)}
-    mcp = {s["id"]: s["adapter_status"] for s in discoverSources("data", sourcePolicy="all")["sources"]}
-    assert cli == mcp
-    assert {sid for sid, status in cli.items() if status == "implemented"} == {"github", "arxiv"}
-    assert cli["youtube"] == "link-only"
+    cli = {
+        s["id"]: (s["adapter_status"], s["adapter_mode"])
+        for s in json.loads(capsys.readouterr().out)
+    }
+    mcp = {
+        s["id"]: (s["adapter_status"], s["adapter_mode"])
+        for s in discoverSources("data", sourcePolicy="all")["sources"]
+    }
+    snap = {
+        s["id"]: (s["adapter_status"], s["adapter_mode"])
+        for s in SourceRegistry.default().snapshot()["sources"]
+    }
+    assert cli == mcp == snap
+    assert len(cli) == 18
+    assert set(cli) == set(ADAPTER_MODES)
+    assert {sid for sid, (status, _) in cli.items() if status == "implemented"} == set(LIVE_SOURCES)
+    assert {sid for sid, (status, _) in cli.items() if status == "conditional-api"} == set(CONDITIONAL_API_SOURCES)
+    assert {sid for sid, (status, _) in cli.items() if status == "catalog-link"} == set(CATALOG_LINK_SOURCES)
+    assert all(
+        status == adapter_status(sid)
+        and mode == ADAPTER_MODES[sid]
+        and mode == adapter_mode(sid)
+        for sid, (status, mode) in cli.items()
+    )
+    assert adapter_status("unregistered-source") == "link-only"
+    assert adapter_mode("unregistered-source") == "link-only"
