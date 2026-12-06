@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Agent-native AI/CS learning roadmap generator with Skills, MCP tools, and multi-source resource ranking."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = { text = "MIT" }
 authors = [{ name = "fields-study-flow contributors" }]
 keywords = ["ai", "learning-path", "mcp", "skills", "education", "research"]
 dependencies = ["PyYAML>=6.0", "mcp>=2.3,<3"]

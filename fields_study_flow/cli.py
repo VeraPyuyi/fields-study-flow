@@ -6,12 +6,22 @@ import sys
 from pathlib import Path
 
 from fields_study_flow.language import normalize_output_language, normalize_resource_language_preference
-from fields_study_flow.mcp_tools import ingestUrl
+from fields_study_flow.mcp_tools import (
+    _strip_sensitive_query_params,
+    ingestUrl,
+)
 from fields_study_flow.models import LearnerProfile, Resource
 from fields_study_flow.offline_catalog import offline_resources_for_goal
 from fields_study_flow.ranking import rank_resources
 from fields_study_flow.roadmap import build_roadmap, write_outputs
-from fields_study_flow.sources import SourceRegistry, adapter_status
+from fields_study_flow.sources import (
+    VALID_SOURCE_POLICIES,
+    SourceRegistry,
+    adapter_mode,
+    adapter_status,
+    resolve_requested_sources,
+)
+from fields_study_flow.url_safety import normalized_public_host
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,7 +43,10 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             parser.error(str(exc))
     if args.command == "ingest-url":
-        return _ingest_url(args)
+        try:
+            return _ingest_url(args)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.command == "discover-sources":
         return _discover_sources(args)
     if args.command == "export":
@@ -48,7 +61,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     roadmap = subparsers.add_parser("roadmap", help="Generate a learning roadmap.")
     roadmap.add_argument("--goal", required=True)
-    roadmap.add_argument("--sources", default="auto")
+    roadmap.add_argument(
+        "--sources",
+        default="auto",
+        help=(
+            "Comma-separated source IDs/aliases (case-insensitive), 'auto', 'all', or 'all-sources' "
+            "(respects --source-policy; restricted sources require --source-policy all; "
+            "--offline [default] also accepts legacy category filters course, course-cn, video, video-cn, "
+            "whereas --live requires registered source IDs or aliases)."
+        ),
+    )
+    roadmap.add_argument(
+        "--source-policy",
+        default="open",
+        choices=["open", "all"],
+        help="Source access policy: 'open' excludes restricted sources (default); 'all' enables restricted link-only sources.",
+    )
     roadmap.add_argument("--output-language", default="zh-CN")
     roadmap.add_argument("--resource-language", default="balanced")
     roadmap.add_argument("--known-topic", action="append", default=[])
@@ -58,7 +86,11 @@ def build_parser() -> argparse.ArgumentParser:
     roadmap.add_argument("--output-dir", default="fields-study-flow-output")
     retrieval = roadmap.add_mutually_exclusive_group()
     retrieval.add_argument("--offline", action="store_true", help="Use the bundled deterministic resource catalog (default).")
-    retrieval.add_argument("--live", action="store_true", help="Search public arXiv and GitHub metadata.")
+    retrieval.add_argument(
+        "--live",
+        action="store_true",
+        help="Query implemented platform adapters (public metadata APIs, opt-in credentialed APIs, and policy-compliant curated catalogs; defaults to arXiv and GitHub when --sources is auto).",
+    )
 
     paper = subparsers.add_parser("paper", help="Generate a paper deep-reading roadmap.")
     paper.add_argument("--url", required=True)
@@ -178,8 +210,15 @@ def _roadmap(args: argparse.Namespace) -> int:
     )
     registry = SourceRegistry.default()
     from fields_study_flow.sources_adapters import SearchService
-    selected_sources = sorted(_parse_sources(args.sources)) or None
-    retrieval = SearchService().search(args.goal, selected_sources, offline=not args.live)
+    selected_sources = sorted(
+        _parse_sources(args.sources, source_policy=args.source_policy, offline=not args.live)
+    ) or None
+    retrieval = SearchService().search(
+        args.goal,
+        selected_sources,
+        filters={"source_policy": args.source_policy},
+        offline=not args.live,
+    )
     resources = [Resource(**r) for r in retrieval['resources']]
     ranked = rank_resources(resources, profile)
     roadmap = build_roadmap(profile, ranked)
@@ -191,15 +230,17 @@ def _roadmap(args: argparse.Namespace) -> int:
 
 
 def _paper(args: argparse.Namespace) -> int:
+    target_resource = _paper_resource_from_url(args.url)
+    clean_url = target_resource.url
     profile = LearnerProfile(
-        goal=f"{args.goal}: {args.url}",
+        goal=f"{args.goal}: {clean_url}",
         output_language=normalize_output_language(args.output_language),
         resource_language_preference=normalize_resource_language_preference(args.resource_language),
         levels={"paper_reading": "beginner"},
     )
     registry = SourceRegistry.default()
-    resources = [_paper_resource_from_url(args.url)]
-    resources.extend(offline_resources_for_goal(f"{args.goal} {args.url} {_paper_topic_hint(args.url)}"))
+    resources = [target_resource]
+    resources.extend(offline_resources_for_goal(f"{args.goal} {clean_url} {_paper_topic_hint(clean_url)}"))
     if not args.with_videos:
         resources = [resource for resource in resources if resource.type != "video"]
     ranked = rank_resources(resources, profile)
@@ -217,8 +258,15 @@ def _ingest_url(args: argparse.Namespace) -> int:
 def _discover_sources(args: argparse.Namespace) -> int:
     registry = SourceRegistry.default()
     sources = registry.discover(language_preference=args.language, source_policy=args.source_policy)
-    print(json.dumps([{**source.to_dict(), "adapter_status": adapter_status(source.id)} for source in sources],
-                     ensure_ascii=False, indent=2))
+    payload = [
+        {
+            **source.to_dict(),
+            "adapter_status": adapter_status(source.id),
+            "adapter_mode": adapter_mode(source.id),
+        }
+        for source in sources
+    ]
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -250,22 +298,22 @@ def _export(args: argparse.Namespace) -> int:
     return 0
 
 
-def _parse_sources(value: str) -> set[str]:
-    if value == "auto":
+def _parse_sources(value: str, source_policy: str = "open", *, offline: bool = True) -> set[str]:
+    if source_policy not in VALID_SOURCE_POLICIES:
+        raise ValueError(
+            f"Unsupported source policy: {source_policy}. Expected one of: {', '.join(sorted(VALID_SOURCE_POLICIES))}."
+        )
+    cleaned = value.strip()
+    if not cleaned or cleaned.lower() == "auto":
         return set()
-    aliases = {
-        "pwc": "papers-with-code",
-        "paperswithcode": "papers-with-code",
-        "hf": "hugging-face",
-        "huggingface": "hugging-face",
-        "bili": "bilibili",
-    }
-    output: set[str] = set()
-    for item in value.split(","):
-        source = item.strip()
-        if source:
-            output.add(aliases.get(source.lower(), source))
-    return output
+    return set(
+        resolve_requested_sources(
+            cleaned.split(","),
+            source_policy=source_policy,
+            allow_wildcards=True,
+            allow_offline_categories=offline,
+        )
+    )
 
 
 def _parse_levels(values: list[str]) -> dict[str, str]:
@@ -279,24 +327,27 @@ def _parse_levels(values: list[str]) -> dict[str, str]:
 
 
 def _paper_resource_from_url(url: str) -> Resource:
-    hint = _paper_topic_hint(url)
+    host = normalized_public_host(url)
+    sanitized_url = _strip_sensitive_query_params(url)
+    is_arxiv = host in {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
+    hint = _paper_topic_hint(sanitized_url)
     title = "Target paper"
     concepts: list[str] = ["paper reading"]
-    if "1706.03762" in url:
+    if "1706.03762" in sanitized_url:
         title = "Attention Is All You Need"
         concepts.extend(["transformer", "self attention"])
     elif hint:
         concepts.append(hint)
     return Resource(
         title=title,
-        url=url,
-        source="arxiv" if "arxiv.org" in url else "user-paper",
+        url=sanitized_url,
+        source="arxiv" if is_arxiv else "user-paper",
         type="paper",
         language="en",
         difficulty="advanced",
         concepts=concepts,
         estimated_time="4-8h",
-        trust_score=0.95 if "arxiv.org" in url else 0.7,
+        trust_score=0.95 if is_arxiv else 0.7,
         why_recommended="Target paper for the deep-reading route.",
         license_or_access_note="User-provided paper URL. Link and summarize; do not copy long copyrighted passages.",
         metadata={"target_paper": True},

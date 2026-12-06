@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+import inspect
 from pathlib import Path
 import re
+import unicodedata
 from typing import Any
+from urllib.parse import urlsplit
 
 from fields_study_flow.language import (
     build_language_queries,
@@ -10,10 +14,25 @@ from fields_study_flow.language import (
     normalize_resource_language_preference,
 )
 from fields_study_flow.models import LearnerProfile, Resource
-from fields_study_flow.offline_catalog import offline_resources_for_goal
 from fields_study_flow.ranking import rank_resources
 from fields_study_flow.roadmap import build_roadmap
-from fields_study_flow.sources import SourceRegistry, adapter_status
+from fields_study_flow.sources import (
+    SourceRegistry,
+    adapter_mode,
+    adapter_status,
+    normalize_source_id,
+    resolve_requested_sources,
+)
+from fields_study_flow.url_safety import (
+    UnsafeUrlError,
+    is_sensitive_key,
+    normalized_public_host,
+    safe_exc_text,
+    scrub_secrets,
+    strip_sensitive_query_text,
+    strip_sensitive_url_params,
+    validate_public_https_url,
+)
 
 DISALLOWED_URL_TERMS = (
     "z-lib",
@@ -24,6 +43,17 @@ DISALLOWED_URL_TERMS = (
     "annas-archive",
     "annasarchive",
     "anna-archive",
+)
+_DISALLOWED_HOST_LABELS = frozenset(
+    variant
+    for term in DISALLOWED_URL_TERMS
+    for variant in (term, term.replace("-", ""))
+)
+
+_INGEST_FALLBACK_NEXT_ACTION = (
+    "Check the URL or retry later; supply title, abstract and concept tags manually, "
+    "set FIELDS_STUDY_FLOW_UNPAYWALL_EMAIL for DOI open-access lookup, or use an arXiv metadata URL. "
+    "Ordinary PDF parsing is not supported."
 )
 
 # Bounded legacy-English compatibility, not a general semantic policy parser.
@@ -54,6 +84,10 @@ _ACCESS_PREVENTION = re.compile(r'\b(?:avoid\s+|(?:forbidden|prohibited|banned)\
 _ACCESS_PROHIBITION = re.compile(
     r'\s+(?:is|are)\s+(?:strictly\s+)?(?:prohibited|forbidden|banned|(?:not|never)\s+(?:allowed|permitted))\b'
 )
+
+
+def _strip_sensitive_query_params(url: str) -> str:
+    return strip_sensitive_url_params(url)
 
 
 def assessKnowledge(
@@ -90,8 +124,27 @@ def discoverSources(
         "output_language": normalize_output_language(outputLanguage),
         "resource_language_preference": str(normalize_resource_language_preference(resourceLanguagePreference)),
         "region": region,
-        "sources": [{**source.to_dict(), "adapter_status": adapter_status(source.id)} for source in sources],
+        "sources": [
+            {
+                **source.to_dict(),
+                "adapter_status": adapter_status(source.id),
+                "adapter_mode": adapter_mode(source.id),
+            }
+            for source in sources
+        ],
     }
+
+
+def _sanitize_echo_query(query: str) -> str:
+    if not isinstance(query, str) or "://" not in query:
+        return query
+    trimmed = query.strip()
+    if trimmed and not any(ch.isspace() for ch in trimmed):
+        try:
+            return _strip_sensitive_query_params(trimmed)
+        except UnsafeUrlError:
+            pass
+    return strip_sensitive_query_text(query)
 
 
 def searchResources(
@@ -101,35 +154,78 @@ def searchResources(
     languagePreference: str = "balanced",
 ) -> dict[str, Any]:
     from fields_study_flow.sources_adapters import SearchService
-    options = filters or {}
-    result = SearchService().search(query, sources, options, offline=options.get('offline', True))
-    resources = [Resource(**resource) for resource in result['resources']]
+
+    if filters is not None and not isinstance(filters, Mapping):
+        raise ValueError("filters must be a mapping")
+    options = dict(filters or {})
+    offline = bool(options.get("offline", True))
+    source_policy = str(options.get("source_policy") or options.get("sourcePolicy") or "open").strip()
+
+    normalized_sources: list[str] | None = None
+    if sources is not None:
+        if isinstance(sources, (str, bytes)) or not hasattr(sources, "__iter__"):
+            raise ValueError("sources must be a list of source IDs")
+        resolved = resolve_requested_sources(
+            sources,
+            source_policy=source_policy,
+            allow_wildcards=True,
+            allow_offline_categories=offline,
+        )
+        normalized_sources = resolved or None
+    else:
+        resolve_requested_sources((), source_policy=source_policy)
+
+    result = SearchService().search(query, normalized_sources, options, offline=offline)
+    resources = [Resource(**resource) for resource in result["resources"]]
+    safe_echo_query = _sanitize_echo_query(query)
     profile = LearnerProfile(
-        goal=query,
+        goal=safe_echo_query,
         resource_language_preference=normalize_resource_language_preference(languagePreference),
     )
     resources = rank_resources(resources, profile)
+    safe_filters = {
+        key: value
+        for key, value in options.items()
+        if not is_sensitive_key(key)
+    }
     return {
         **result,
         # Compatibility field: query suggestions, not an execution receipt.
-        "queries": build_language_queries(query, languagePreference),
-        "filters": filters or {},
+        "queries": build_language_queries(safe_echo_query, languagePreference),
+        "filters": safe_filters,
         "resources": [resource.to_dict() for resource in resources],
     }
 
 
 def ingestUrl(url: str, sourceHint: str | None = None, fetchMetadata: bool = False) -> dict[str, Any]:
-    degraded = 'Metadata fetch not requested; URL-only import'
+    validate_public_https_url(url)
+    sanitized_url = _strip_sensitive_query_params(url)
+    canonical_hint = normalize_source_id(sourceHint) if isinstance(sourceHint, str) and sourceHint.strip() else None
+    degraded = "Metadata fetch not requested; URL-only import"
     if fetchMetadata:
-        from fields_study_flow.sources_adapters import SearchService
+        from fields_study_flow.sources_adapters import SearchService, _collect_active_secrets
+
         try:
-            return SearchService().ingest(url)
+            service = SearchService()
+            if canonical_hint is not None:
+                try:
+                    params = inspect.signature(service.ingest).parameters
+                except (TypeError, ValueError):
+                    params = {}
+                if "source_hint" in params:
+                    return service.ingest(sanitized_url, source_hint=canonical_hint)
+            return service.ingest(sanitized_url)
+        except UnsafeUrlError:
+            raise
         except (OSError, ValueError, KeyError) as exc:
-            degraded = f'{type(exc).__name__}: {exc}'
-    source = sourceHint or _guess_source(url)
+            clean_err = scrub_secrets(safe_exc_text(exc), _collect_active_secrets(include_usernames=True))
+            degraded = f"{type(exc).__name__}: {clean_err}"
+    source = canonical_hint or _guess_source(sanitized_url)
+    parsed_clean = urlsplit(sanitized_url)
+    fallback_title = parsed_clean.path.rstrip("/").split("/")[-1] or sanitized_url
     return Resource(
-        title=url.rstrip("/").split("/")[-1] or url,
-        url=url,
+        title=fallback_title,
+        url=sanitized_url,
         source=source,
         type="link",
         language="unknown",
@@ -137,7 +233,12 @@ def ingestUrl(url: str, sourceHint: str | None = None, fetchMetadata: bool = Fal
         concepts=[],
         trust_score=0.45,
         license_or_access_note="User-provided URL. Parse metadata only; do not bypass login or copy long content.",
-        metadata={"access_policy": {"action": "metadata", "bypass_login": False}, "retrieval_mode": "degraded" if fetchMetadata else "offline", "degraded": degraded, "next_action": "Check the URL or retry later; supply title, abstract and concept tags manually, or use an arXiv metadata URL. DOI and ordinary PDF parsing are not supported."},
+        metadata={
+            "access_policy": {"action": "metadata", "bypass_login": False},
+            "retrieval_mode": "degraded" if fetchMetadata else "offline",
+            "degraded": degraded,
+            "next_action": _INGEST_FALLBACK_NEXT_ACTION,
+        },
     ).to_dict()
 
 
@@ -153,13 +254,15 @@ def explainPaper(
     Supplied metadata/body stays offline. URL-only requests fetch public arXiv
     metadata, never full text. Local files are supported by the CLI only.
     """
-    from urllib.parse import urlsplit
     from fields_study_flow.paper_explainer import explain_paper
     if url:
-        parsed = urlsplit(url)
-        if (parsed.scheme != 'https' or parsed.hostname != 'arxiv.org'
-                or parsed.username or parsed.password or parsed.port not in {None, 443}
-                or not re.fullmatch(r'/(?:abs|pdf)/(?:\d{4}\.\d{4,5}|[a-z-]+/\d{7})(?:v\d+)?(?:\.pdf)?', parsed.path)
+        try:
+            parsed = validate_public_https_url(url)
+            host = normalized_public_host(url)
+        except UnsafeUrlError as exc:
+            raise ValueError('Only public HTTPS arXiv abs/pdf URLs are supported; supply metadata or userText for other papers') from exc
+        if (host != 'arxiv.org'
+                or not re.fullmatch(r'/(?:abs|pdf)/(?:\d{4}\.\d{4,5}|[A-Za-z-]+(?:\.[A-Za-z-]+)?/\d{7})(?:v\d+)?(?:\.pdf)?', parsed.path)
                 or parsed.query or parsed.fragment):
             raise ValueError('Only public HTTPS arXiv abs/pdf URLs are supported; supply metadata or userText for other papers')
     if metadata is None and not userText:
@@ -270,28 +373,67 @@ def _affirmative_access_actions(note: str) -> list[str]:
 
 def validateSources(plan: dict[str, Any]) -> dict[str, Any]:
     issues: list[str] = []
-    for phase in plan.get("phases", []):
-        for resource in phase.get("resources", []):
-            url = resource.get("url", "")
-            access_note = resource.get("license_or_access_note", "")
-            from urllib.parse import urlsplit
+    all_resources: list[dict[str, Any]] = [
+        resource
+        for phase in plan.get("phases", [])
+        if isinstance(phase, Mapping)
+        for resource in phase.get("resources", [])
+        if isinstance(resource, Mapping)
+    ]
+    all_resources.extend(
+        resource for resource in plan.get("supplemental_resources", []) if isinstance(resource, Mapping)
+    )
 
-            parsed = urlsplit(url)
-            host = (parsed.hostname or '').lower().rstrip('.')
-            if parsed.scheme.lower() not in {'http', 'https'} or not host or parsed.username or parsed.password:
-                issues.append(f"Resource has unsafe URL: {resource.get('title')}")
-            if set(host.split('.')) & set(DISALLOWED_URL_TERMS):
+    for resource in all_resources:
+        url = resource.get("url", "")
+        access_note = resource.get("license_or_access_note")
+        title = resource.get("title")
+
+        host = ""
+        try:
+            host = normalized_public_host(url)
+        except UnsafeUrlError:
+            issues.append(f"Resource has unsafe URL: {title}")
+            try:
+                parsed = urlsplit(url) if isinstance(url, str) else None
+                raw_host = unicodedata.normalize("NFKC", parsed.hostname or "") if parsed else ""
+                host = raw_host.lower().rstrip(".")
+            except ValueError:
+                host = ""
+
+        if host:
+            labels = [label for label in re.split(r"[.\u3002\uff0e\uff61]+", host) if label]
+            label_variants = {
+                variant
+                for label in labels
+                for variant in (label, label.replace("-", ""))
+            }
+            if label_variants & _DISALLOWED_HOST_LABELS:
                 issues.append(f"Disallowed source detected: {url}")
-            policy = resource.get('metadata', {}).get('access_policy')
-            if policy is not None:
-                if (policy.get('action', 'metadata') not in {'metadata', 'link', 'summarize'}
-                        or policy.get('bypass_login') or policy.get('mirror') or policy.get('authorized') is False):
-                    issues.append(f"Disallowed access policy: {resource.get('title')}")
-            else:
-                for term in _affirmative_access_actions(access_note):
-                    issues.append(f"Disallowed access instruction ({term}): {resource.get('title')}")
-            if not access_note:
-                issues.append(f"Missing access note: {resource.get('title')}")
+
+        raw_meta = resource.get("metadata")
+        if raw_meta is None:
+            policy = None
+        elif not isinstance(raw_meta, Mapping):
+            policy = {"action": "__invalid__"}
+        else:
+            policy = raw_meta.get("access_policy")
+
+        if policy is not None:
+            if (
+                not isinstance(policy, Mapping)
+                or policy.get("action", "metadata") not in {"metadata", "link", "summarize"}
+                or policy.get("bypass_login")
+                or policy.get("mirror")
+                or policy.get("authorized") is False
+            ):
+                issues.append(f"Disallowed access policy: {title}")
+        elif isinstance(access_note, str) and access_note.strip():
+            for term in _affirmative_access_actions(access_note):
+                issues.append(f"Disallowed access instruction ({term}): {title}")
+
+        if not isinstance(access_note, str) or not access_note.strip():
+            issues.append(f"Missing access note: {title}")
     return {"valid": not issues, "issues": issues}
 
 
@@ -321,8 +463,48 @@ def _profile_from_dict(data: dict[str, Any]) -> LearnerProfile:
 
 
 def _guess_source(url: str) -> str:
-    lowered = url.lower()
-    for key in ("github", "youtube", "bilibili", "zhihu", "arxiv", "huggingface", "kaggle"):
-        if key in lowered:
-            return key
+    if not isinstance(url, str):
+        return "user-url"
+    try:
+        host = normalized_public_host(url)
+        parsed = urlsplit(url)
+    except UnsafeUrlError:
+        return "user-url"
+    path = parsed.path.lower()
+    if host in {"github.com", "www.github.com", "api.github.com"}:
+        return "github"
+    if host in {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}:
+        return "arxiv"
+    if host in {"openalex.org", "www.openalex.org", "api.openalex.org"}:
+        return "openalex"
+    if host in {"semanticscholar.org", "www.semanticscholar.org", "api.semanticscholar.org"}:
+        return "semantic-scholar"
+    if host in {"doi.org", "dx.doi.org", "unpaywall.org", "api.unpaywall.org"}:
+        return "unpaywall"
+    if host in {"paperswithcode.com", "www.paperswithcode.com"}:
+        return "papers-with-code"
+    if host in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}:
+        return "youtube"
+    if host in {"bilibili.com", "www.bilibili.com", "m.bilibili.com", "b23.tv"}:
+        return "bilibili"
+    if host == "zhihu.com" or host.endswith(".zhihu.com"):
+        return "zhihu"
+    if host in {"huggingface.co", "www.huggingface.co"}:
+        return "hugging-face"
+    if host in {"kaggle.com", "www.kaggle.com"}:
+        return "kaggle"
+    if host in {"ocw.mit.edu", "www.ocw.mit.edu", "openlearninglibrary.mit.edu", "api.learn.mit.edu"}:
+        return "mit-ocw"
+    if host == "developers.google.com" and path.startswith("/machine-learning"):
+        return "google-mlcc"
+    if host == "fast.ai" or host.endswith(".fast.ai"):
+        return "fast-ai"
+    if host == "deeplearning.ai" or host.endswith(".deeplearning.ai"):
+        return "deep-learning-ai"
+    if host in {"coursera.org", "www.coursera.org"}:
+        return "coursera"
+    if host in {"xuetangx.com", "www.xuetangx.com", "next.xuetangx.com"}:
+        return "xuetangx"
+    if host in {"icourse163.org", "www.icourse163.org"}:
+        return "icourse163"
     return "user-url"

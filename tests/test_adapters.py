@@ -1,5 +1,13 @@
 import json
 import pytest
+from fields_study_flow.sources import (
+    CATALOG_LINK_SOURCES,
+    CONDITIONAL_API_SOURCES,
+    LIVE_SOURCES,
+    SourceRegistry,
+    adapter_mode,
+    adapter_status,
+)
 from fields_study_flow.sources_adapters import SearchService, Response
 
 ATOM = b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2501.12345v1</id><title>Graph learning</title><summary>graph networks</summary></entry></feed>'''
@@ -92,5 +100,18 @@ def test_mcp_search_filters_and_degraded_metadata():
     result = searchResources('diffusion', filters={'offline': True, 'type': 'paper'})
     assert result['mode'] == 'offline'
     assert all(r['type'] == 'paper' for r in result['resources'])
-    sources = discoverSources('graph')['sources']
-    assert all(s['adapter_status'] == ('implemented' if s['id'] in {'github', 'arxiv'} else 'link-only') for s in sources)
+    sources = discoverSources('graph', sourcePolicy='all')['sources']
+    assert {s['id'] for s in sources if s['adapter_status'] == 'implemented'} == set(LIVE_SOURCES)
+    assert {s['id'] for s in sources if s['adapter_status'] == 'conditional-api'} == set(CONDITIONAL_API_SOURCES)
+    assert {s['id'] for s in sources if s['adapter_status'] == 'catalog-link'} == set(CATALOG_LINK_SOURCES)
+    assert all(
+        s['adapter_status'] == adapter_status(s['id'])
+        and s['adapter_mode'] == adapter_mode(s['id'])
+        and s['adapter_mode'] in {'public-api', 'doi-api', 'opt-in-api', 'catalog-link'}
+        for s in sources
+    )
+    snap = SourceRegistry.default().snapshot()['sources']
+    assert all(
+        s['adapter_status'] == adapter_status(s['id']) and s['adapter_mode'] == adapter_mode(s['id'])
+        for s in snap
+    )

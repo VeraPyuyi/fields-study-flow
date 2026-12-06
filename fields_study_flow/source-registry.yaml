@@ -22,7 +22,7 @@
         "stars_as_weak_signal"
       ],
       "restricted": false,
-      "notes": "Implemented: public metadata adapter, bounded timeout, disk cache, no authentication. Treat stars and forks as weak popularity signals, not learning quality."
+      "notes": "Implemented (public-api): credential-free GitHub REST repository search (relevance-ranked) and repository metadata adapter with bounded timeout, per-host rate spacing, and source-isolated disk cache. Treat stars and forks as weak popularity signals, not learning quality."
     },
     {
       "id": "arxiv",
@@ -42,7 +42,7 @@
         "recency"
       ],
       "restricted": false,
-      "notes": "Implemented: public metadata adapter, bounded timeout, disk cache, no authentication. "
+      "notes": "Implemented (public-api): credential-free arXiv Atom metadata adapter (relevance-sorted with boolean query sanitization, supporting abs/pdf/html URLs and legacy subject-class IDs) with bounded timeout, per-host rate spacing, and disk cache."
     },
     {
       "id": "openalex",
@@ -63,7 +63,7 @@
         "recency"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Implemented (public-api): credential-free OpenAlex works metadata adapter with field-selected payloads, concepts and topics extraction, validated public HTTPS OA links, bounded timeout, per-host rate spacing, and disk cache."
     },
     {
       "id": "semantic-scholar",
@@ -82,7 +82,7 @@
         "fields_of_study"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Implemented (public-api): credential-free Semantic Scholar Graph API metadata adapter with optional S2_API_KEY header support, automatic /graph/v1/paper/search/bulk fallback on unauthenticated HTTP 429, bounded timeout, per-host rate spacing, and disk cache."
     },
     {
       "id": "unpaywall",
@@ -100,7 +100,7 @@
         "license"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Conditional API (doi-api): DOI open-access metadata resolver via Unpaywall v2 when a DOI and FIELDS_STUDY_FLOW_UNPAYWALL_EMAIL are supplied (skipped cleanly in non-DOI multi-source searches; email scrubbed from cache keys, disk cache, and error logs)."
     },
     {
       "id": "papers-with-code",
@@ -119,7 +119,7 @@
         "leaderboard_presence"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Implemented (public-api): Papers with Code index adapter via Hugging Face Papers public metadata API (source-isolated disk cache) plus canonical URL ingest with honest degraded fallback when unverified."
     },
     {
       "id": "youtube",
@@ -140,7 +140,7 @@
         "duration"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Conditional API (opt-in-api): official YouTube Data API v3 video and playlist metadata adapter when YOUTUBE_API_KEY is set (redacted from cache and errors), falling back to curated catalog and honest degraded URL ingest."
     },
     {
       "id": "bilibili",
@@ -159,7 +159,7 @@
         "danmaku_comment_quality_as_weak_signal"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated Chinese AI/CS video catalog and canonical BV/av URL ingest (honest degraded metadata when outside curated catalog); no unauthenticated scraping or video downloading."
     },
     {
       "id": "zhihu",
@@ -178,7 +178,7 @@
         "recency"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated technical column catalog and canonical column/question URL ingest (honest degraded metadata when outside curated catalog); no scraping or login bypass."
     },
     {
       "id": "hugging-face",
@@ -199,7 +199,7 @@
         "task_match"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Implemented (public-api): credential-free Hugging Face Hub public metadata adapter for models (including top-level single-segment official models), datasets, Spaces, and papers with source-isolated disk cache."
     },
     {
       "id": "kaggle",
@@ -218,7 +218,7 @@
         "recency"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Conditional API (opt-in-api): official Kaggle REST API dataset search and ref-matched URL ingest when KAGGLE_USERNAME and KAGGLE_KEY are set (per-user isolated cache and secret scrubbing), falling back to Kaggle Learn catalog and honest degraded URL ingest."
     },
     {
       "id": "mit-ocw",
@@ -237,7 +237,7 @@
         "lecture_notes"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Implemented (public-api): credential-free MIT Learn / OpenCourseWare course search and URL-matched ingest adapter via api.learn.mit.edu/api/v1/learning_resources_search/ (supporting ocw.mit.edu and openlearninglibrary.mit.edu)."
     },
     {
       "id": "google-mlcc",
@@ -256,7 +256,7 @@
         "curriculum"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated Google Machine Learning Crash Course module catalog and canonical URL ingest (honest degraded metadata when outside curated catalog)."
     },
     {
       "id": "fast-ai",
@@ -275,7 +275,7 @@
         "community"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated fast.ai Part 1/Part 2 course catalog and canonical URL ingest (honest degraded metadata when outside curated catalog)."
     },
     {
       "id": "deep-learning-ai",
@@ -294,7 +294,7 @@
         "official_curriculum"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated DeepLearning.AI public course/short-course catalog and canonical URL ingest (honest degraded metadata when outside curated catalog)."
     },
     {
       "id": "coursera",
@@ -313,7 +313,7 @@
         "reviews_as_weak_signal"
       ],
       "restricted": true,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated Coursera public landing-page catalog (enforced restricted=true: requires source_policy=\"all\") and canonical URL ingest."
     },
     {
       "id": "xuetangx",
@@ -331,7 +331,7 @@
         "course_sequence"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated 学堂在线 public course catalog and canonical course URL ingest (honest degraded metadata when outside curated catalog)."
     },
     {
       "id": "icourse163",
@@ -349,7 +349,7 @@
         "course_sequence"
       ],
       "restricted": false,
-      "notes": "Link/catalog only: no live adapter implemented. "
+      "notes": "Catalog + link (catalog-link): policy-compliant curated 中国大学 MOOC public course catalog and canonical course URL ingest (honest degraded metadata when outside curated catalog)."
     }
   ]
 }
