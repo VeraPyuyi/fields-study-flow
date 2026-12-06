@@ -105,3 +105,29 @@ def test_bilingual_roadmap_keeps_both_language_labels():
 
     assert "Learning Roadmap" in roadmap["title"]
     assert "学习路线" in roadmap["title"]
+
+
+
+def test_chinese_offline_goals_and_explicit_seed_prerequisite_scoping():
+    from fields_study_flow.offline_catalog import offline_resources_for_goal
+
+    for goal in ("学习强化学习", "大模型入门与微调", "从数学基础到神经网络", "机器学习入门"):
+        items = offline_resources_for_goal(goal)
+        plan = build_roadmap(LearnerProfile(goal=goal), items)
+        assert items and plan["resource_match"] == "matched"
+
+    intro_candidates = [
+        Resource(
+            title="Intro ML with Transformer bonus note",
+            url="https://example.org/intro-ml",
+            source="course",
+            type="course",
+            concepts=["machine learning", "transformer", "diffusion"],
+            metadata={"selection_origin": "automatic_search"},
+        )
+    ]
+    intro_plan = build_roadmap(LearnerProfile(goal="机器学习入门"), intro_candidates)
+    prereq_ids = {node["id"] for node in intro_plan["prerequisites"]}
+    assert intro_plan["resource_match"] == "matched"
+    assert prereq_ids == {"math", "python", "machine learning"}
+    assert not ({"transformer", "diffusion"} & prereq_ids)

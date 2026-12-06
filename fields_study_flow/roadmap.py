@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 from typing import Any
+from urllib.parse import unquote
 
 from fields_study_flow.concepts import concept_id, tokenize
 from fields_study_flow.models import LearnerProfile, Resource
@@ -17,24 +19,91 @@ OUTPUT_FILES = [
 ]
 
 
+_MALFORMED_DOI_LIKE_RE = re.compile(
+    r"^(?:https?://(?:dx\.)?doi\.org/|https?://api\.unpaywall\.org/v2/|doi:)?10\.\d{4,9}(?:/|%2[fF])",
+    re.IGNORECASE,
+)
+
 _GENERIC_GOAL_WORDS = frozenset({
     "and", "for", "from", "how", "into", "learn", "learning", "read",
     "study", "the", "understand", "using", "what", "with", "this", "that",
+    "to", "in", "on", "of", "at", "by", "or", "an", "as", "is", "it",
+    "be", "do", "we", "my", "me", "no", "so", "up", "if",
 })
+_GENERIC_ZH_GOAL_WORDS = frozenset({
+    "学习", "掌握", "理解", "入门", "基础", "教程", "指南", "课程", "从零",
+})
+
+
+def _extract_doi_tokens_and_strip(text: str) -> tuple[set[str], str]:
+    try:
+        from fields_study_flow.sources_adapters import (
+            _expand_markdown_links,
+            _extract_doi,
+            _peel_prose_wrappers,
+        )
+    except ImportError:
+        return set(), unquote(text)
+
+    expanded = _expand_markdown_links(text, keep_labels=True)
+    doi_tokens: set[str] = set()
+    kept_tokens: list[str] = []
+    for raw_tok in expanded.split():
+        unwrapped = _peel_prose_wrappers(raw_tok)
+        extracted = _extract_doi(unwrapped)
+        if extracted is not None:
+            doi_tokens.add(f"doi:{extracted.lower()}")
+            continue
+        probe = unwrapped.lstrip("([<\"'")
+        if _MALFORMED_DOI_LIKE_RE.match(probe):
+            continue
+        kept_tokens.append(raw_tok)
+    return doi_tokens, unquote(" ".join(kept_tokens))
+
+
+def _extract_goal_terms(goal: str) -> set[str]:
+    doi_tokens, stripped = _extract_doi_tokens_and_strip(goal)
+    terms: set[str] = set(doi_tokens)
+    for term in tokenize(stripped):
+        if term.isascii():
+            if len(term) >= 2 and term not in _GENERIC_GOAL_WORDS:
+                terms.add(term)
+        else:
+            if len(term) >= 2 and term not in _GENERIC_ZH_GOAL_WORDS:
+                terms.add(term)
+    return terms
+
+
+def _resource_match_text(resource: Resource) -> str:
+    doi = str(resource.metadata.get("doi") or "")
+    return " ".join([resource.title, *resource.concepts, doi])
+
+
+def _extract_resource_terms(resource: Resource) -> set[str]:
+    doi_tokens, stripped = _extract_doi_tokens_and_strip(_resource_match_text(resource))
+    return doi_tokens | tokenize(stripped)
 
 
 def build_roadmap(profile: LearnerProfile, resources: list[Resource]) -> dict[str, Any]:
     from fields_study_flow.prerequisites import order_resources, prerequisite_nodes, schedule
     automatic_origins = {"offline_catalog", "automatic_search"}
-    goal_terms = {term for term in tokenize(profile.goal)
-                  if len(term) > 2 and term not in _GENERIC_GOAL_WORDS}
-    seed = [resource for resource in resources
-            if resource.metadata.get("selection_origin") not in automatic_origins
-            or resource.metadata.get("target_paper")
-            or goal_terms.intersection(tokenize(resource.title + " " + " ".join(resource.concepts)))]
-    # Establish the scope from the goal, supplied resources and real matches.
-    # Ungrounded catalog suggestions cannot create new required topics.
-    nodes = prerequisite_nodes(profile, seed)
+    goal_terms = _extract_goal_terms(profile.goal)
+    explicit_seed = [
+        resource
+        for resource in resources
+        if resource.metadata.get("selection_origin") not in automatic_origins
+        or resource.metadata.get("target_paper")
+    ]
+    seed = [
+        resource
+        for resource in resources
+        if resource.metadata.get("selection_origin") not in automatic_origins
+        or resource.metadata.get("target_paper")
+        or goal_terms.intersection(_extract_resource_terms(resource))
+    ]
+    # Establish prerequisite scope strictly from the goal and explicit/target resources.
+    # Automatic/offline catalog candidates cannot back-inject broader topics.
+    nodes = prerequisite_nodes(profile, explicit_seed)
     needed = {concept_id(node["id"]) for node in nodes if node["status"] == "required"}
     included = {id(resource) for resource in seed}
     while True:
