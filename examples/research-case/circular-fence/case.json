@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "case_id": "circular-fence",
+  "title": "Circular fence: change the arrows, not the labels",
+  "artifacts": [
+    {
+      "id": "note",
+      "kind": "markdown",
+      "path": "note.md",
+      "sha256": "550006e3aeaea37d82c2648203810e3b34cdffc33c235ce64336020e268be686"
+    },
+    {
+      "id": "counts",
+      "kind": "tsv",
+      "path": "counts.tsv",
+      "sha256": "dfbe05a47e57aac86f08431c7b4b78b102783fb0ede10864f40ab3564e8c22be"
+    }
+  ],
+  "claims": [
+    {
+      "id": "counts-m2",
+      "kind": "theoretical",
+      "statement": "With m=2 labels the crown has 7 order-preserving labelings and the diamond has 6.",
+      "scope": "The two specified four-slot orientations with labels 1 through 2, not all circular fences.",
+      "assumptions": [
+        "Weak adjacent inequalities, allowing equal labels; the cycle wraps from slot 4 to slot 1."
+      ],
+      "evidence": [
+        {
+          "artifact": "note",
+          "relation": "supports",
+          "anchor": {
+            "line": 3,
+            "end_line": 7
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "label_count"
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "crown"
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 1,
+            "column": "diamond"
+          }
+        }
+      ]
+    },
+    {
+      "id": "counts-m3",
+      "kind": "theoretical",
+      "statement": "With m=3 labels the crown has 26 order-preserving labelings and the diamond has 20.",
+      "scope": "The two specified four-slot orientations with labels 1 through 3, not all circular fences.",
+      "assumptions": [
+        "Weak adjacent inequalities, allowing equal labels; the cycle wraps from slot 4 to slot 1."
+      ],
+      "evidence": [
+        {
+          "artifact": "note",
+          "relation": "supports",
+          "anchor": {
+            "line": 3,
+            "end_line": 7
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "label_count"
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "crown"
+          }
+        },
+        {
+          "artifact": "counts",
+          "relation": "supports",
+          "anchor": {
+            "row": 2,
+            "column": "diamond"
+          }
+        }
+      ]
+    }
+  ]
+}

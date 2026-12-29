@@ -105,6 +105,8 @@ def build_parser() -> argparse.ArgumentParser:
     guide.add_argument("--profile", type=Path, help="Optional local, user-approved learner profile")
     guide.add_argument("--question", help="Select one question ID")
     guide.add_argument("--interactive", action="store_true", help="Reveal a worked answer only after a local reply")
+    guide.add_argument("--expect-manifest-sha256", help="Require the manifest digest returned with a mock question")
+    guide.add_argument("--expect-guide-sha256", help="Require the guide digest returned with a mock question")
     guide.add_argument("--json", action="store_true")
     return parser
 
@@ -123,6 +125,11 @@ def _research_guide(args: argparse.Namespace) -> int:
     if args.interactive and (args.mode == "explain" or args.json):
         raise ValueError("--interactive requires hr or technical mode and plain text")
     kwargs = {"language": args.language, "question_id": args.question, "profile": args.profile}
+    expected = (args.expect_manifest_sha256, args.expect_guide_sha256)
+    if any(value is not None for value in expected):
+        if args.mode != "explain" or not args.question or any(value is None for value in expected):
+            raise ValueError("Expected digests require explain mode, --question, and both SHA-256 options")
+        kwargs["expected_digests"] = expected
     result = build_guide(args.manifest, args.guide, mode=args.mode, **kwargs)
     if args.interactive and len(result["items"]) != 1:
         raise ValueError("--interactive requires selecting one question with --question")
@@ -139,7 +146,8 @@ def _research_guide(args: argparse.Namespace) -> int:
         if answer.strip():
             verified = build_guide(args.manifest, args.guide, language=args.language, mode="explain",
                                    profile=args.profile, question_id=item["id"])
-            if (verified["manifest_sha256"] != result["manifest_sha256"] or
+            if (verified["items"][0]["state"] != "ready" or
+                    verified["manifest_sha256"] != result["manifest_sha256"] or
                     verified["guide_sha256"] != result["guide_sha256"] or
                     verified["items"][0].get("question") != item.get("question")):
                 raise ValueError("Question or manifest changed; start a fresh practice turn")

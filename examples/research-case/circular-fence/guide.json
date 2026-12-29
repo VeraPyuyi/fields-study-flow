@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "case_id": "circular-fence",
+  "manifest_sha256": "ca62c8369f44a6e17842bfbfb8dfc495264678eb1b5c3ee6e0a2eb697dab3f3c",
+  "items": [
+    {
+      "id": "two-labels",
+      "role": "technical",
+      "topic": "finite-enumeration",
+      "claim_ids": [
+        "counts-m2"
+      ],
+      "question": {
+        "zh": "只用 1、2 填四个位置。为什么把方向从 +-+- 换成 ++--，合法填法会变少？",
+        "en": "Fill four slots with 1 or 2. Why are there fewer valid labelings when the signs change from +-+- to ++--?"
+      },
+      "tests": {
+        "zh": "能否从局部不等式数出填法，而不是把箭头变化当成统一删减。",
+        "en": "Counting from the inequalities rather than assuming every change removes a labeling."
+      },
+      "intuition": {
+        "zh": "把四个位置看成小台阶。两个位置都在高处，与中间两格彼此不限，是两种不同的排法。",
+        "en": "Picture four steps: two high slots is a different layout from two middle slots that can swap order."
+      },
+      "worked_answer": {
+        "zh": "在 +-+- 中，下面两格都是 1 时，上面两格各有两种填法，计 4；否则上面两格只能填 2，计 3，共 7。在 ++-- 中，最低、最高格相同有 2 种；若是 1 和 2，中间两格各有两种，共 6（counts.tsv 数据第 1 行）。1211 从合法变不合法，1121 则相反。",
+        "en": "For +-+-, two bottom 1s allow 4 choices above; the other 3 bottom pairs force two top 2s, for 7. For ++--, equal endpoints give 2 choices and endpoints 1 and 2 allow 4 middle choices, for 6 (counts.tsv, data row 1). 1211 becomes invalid, but 1121 becomes valid."
+      }
+    },
+    {
+      "id": "three-label-transfer",
+      "role": "technical",
+      "topic": "finite-enumeration",
+      "claim_ids": [
+        "counts-m3"
+      ],
+      "question": {
+        "zh": "现在每格可以填 1、2、3。能说新方向仍然恰好少一种填法吗？请说明你会怎么数。",
+        "en": "Now each slot can be 1, 2 or 3. Does changing the signs still remove exactly one valid labeling from the count? How would you count?"
+      },
+      "tests": {
+        "zh": "能否把计数方法迁移到新取值范围，并区分例子与一般定理。",
+        "en": "Transferring the counting method to a new label range without claiming a general theorem."
+      },
+      "intuition": {
+        "zh": "先固定限制其余两格的那一对位置，再分组计数。",
+        "en": "Fix the pair of slots that bounds the other two, then count by cases."
+      },
+      "worked_answer": {
+        "zh": "不是。+-+- 按下面两格的最大值 1、2、3 分组：9+12+5=26。++-- 按最高和最低格的差 0、1、2 分组：3+8+9=20（counts.tsv 数据第 2 行），净少 6 种。只验证了这一对方向和 3 个标签，不证明一般定理。",
+        "en": "No. For +-+-, group by the maximum bottom label 1, 2, or 3: 9+12+5=26. For ++--, group by the gap between endpoints 0, 1, or 2: 3+8+9=20 (counts.tsv, data row 2), a net drop of 6. This is a finite check, not a proof for all orientations or label ranges."
+      }
+    }
+  ]
+}

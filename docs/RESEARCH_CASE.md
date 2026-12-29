@@ -40,8 +40,27 @@ fields-study-flow research guide examples/research-case/ecology-randomized/case.
 
 Default mode immediately shows the likely question, why it matters, and a worked answer. A mock shows only questions until you give a nonempty answer in interactive CLI, or until the host explicitly asks for the worked answer in conversation. The CLI does not judge or retain your response. Compare the two teaching cases: same means of 10 and 8, different assignment, different interpretation. A curated guide pins the exact case manifest; missing, stale, insufficient, or conflicting required evidence withholds the affected curated answer instead of replaying obsolete text. For prospective authors, use the examples as schema templates; the host can still explain available materials when a curated guide is absent.
 
+Direct/reveal output now includes `claim_evidence` with each required claim's scope, declared link state, and exact located Markdown/TSV anchors with their relations (support, challenge, or mention). It does not include source excerpts or certify scientific validity, contribution, or mastery. An HR or technical answer can cite these locations rather than relying on a claim ID alone. The mock prompt does not expose these details; a stale source still prevents reveal.
+
+直接讲解或作答后的反馈显示主张范围、清单声明的支持/挑战/提及关系及具体行号或表格行列，不包含原文摘录。它不判断科学结论、个人贡献或掌握度；面试题目阶段不展示这些信息，证据失效时仍禁止展示答案。
+
+For a two-call host mock, use `--mode technical --question ID --language en --json` (or HR / Chinese as appropriate) to get the question and both digests. After the learner replies, use the same file paths, question ID and language, omit `--mode`, and add `--expect-manifest-sha256` and `--expect-guide-sha256` with the values returned in that JSON. An updated deck is rejected even if only the answer changed. If evidence changed or the question is no longer ready, withhold the answer and start a new turn.
+
+宿主分两次调用时，先用面试模式获取题目和两项摘要；收到回答后，用原题 ID、原语言及这两个摘要请求讲解。若资料版本改变或证据不再可用，不展示答案，重新开始一题。
+
 可选的 `--profile` 只读取明确指定的 UTF-8 JSON。例如 `{"current":{"causal-design":"familiar"}}` 省去“先想象一下”的背景段，不影响证据、题目或结论。也可提供 `history` 列表，每项是 `topic`、`level`、`as_of`（ISO 日期）和 `basis`（`self_report`、`worked_example`、`independent_attempt`）；level 可选 `familiar`、`needs_basics`、`unknown`。当前指示优先，默认没有个人档案；超过 180 天、来自未来或同日冲突的记录不推断熟悉度。跟着示范做过不代表已掌握。CLI 不保存或打印原始学习记录，也不会自己查阅历史。
 
 ### Source-only host smoke test / 不带清单的宿主验收
 
 In a compatible host give the Skill **only** [draft.md](../examples/research-case/ecology/draft.md) and [results.tsv](../examples/research-case/ecology/results.tsv). Ask: “I'm new to this. Explain the main result and give a likely technical interview question, with the answer.” Do not attach `case.json`, `guide.json`, or any extra methods notes. The source-only path should deliver the explanation immediately, substantiate the observed means from the TSV rows, distinguish the draft's causal wording from the two-park comparison, and say which evidence is missing without guessing the precise method. It should not ask for a manifest, search other files, or assign personal credit. This is a live-host acceptance check, not an automated test of generated explanations.
+
+### A counting transfer example / 组合计数迁移
+
+[Four-slot circular fence](../examples/research-case/circular-fence/note.md) is a non-ecology teaching case. First count with two labels by changing only the arrows. Then try the three-label question before asking for the worked answer. Use the count as a finite check, not as a proof of the general theorem.
+
+```sh
+fields-study-flow research guide examples/research-case/circular-fence/case.json examples/research-case/circular-fence/guide.json --question two-labels
+fields-study-flow research guide examples/research-case/circular-fence/case.json examples/research-case/circular-fence/guide.json --mode technical --question three-label-transfer --interactive
+```
+
+不带清单的宿主检查：只提供 [讲义](../examples/research-case/circular-fence/note.md) 和 [计数表](../examples/research-case/circular-fence/counts.tsv)，请它用两个标签解释，再出一道三个标签的迁移题。如要独立作答，先不要给学习者看数据第 2 行。讲解应把数值指向对应行，不能把有限枚举说成对一般定理的证明。这里没有真实宿主的实测结果。

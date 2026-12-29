@@ -60,14 +60,19 @@ def _levels(path: Path | None, today: date) -> dict[str, str]:
 
 
 def build_guide(manifest: Path, guide: Path, *, language: str = "zh", mode: str = "explain",
-                question_id: str | None = None, profile: Path | None = None) -> dict[str, Any]:
+                question_id: str | None = None, profile: Path | None = None,
+                expected_digests: tuple[str, str] | None = None) -> dict[str, Any]:
     if language not in ("zh", "en") or mode not in ("explain", "hr", "technical"):
         raise ValueError("Unsupported guide mode or language")
     case = inspect_case(manifest)
     title = case["title"]
     claims = {claim["id"]: claim for claim in case["claims"]}
     manifest_sha = case["manifest_sha256"]
+    paths = {artifact["id"]: artifact["path"] for artifact in case["artifacts"]}
     guide_bytes = _read_limited(guide, 65_536)
+    guide_sha = hashlib.sha256(guide_bytes).hexdigest()
+    if expected_digests is not None and expected_digests != (manifest_sha, guide_sha):
+        raise ValueError("Guide or manifest changed; start a fresh practice turn")
     deck = _object(_parse(guide_bytes), "guide", {"schema_version", "case_id", "manifest_sha256", "items"})
     if type(deck["schema_version"]) is not int or deck["schema_version"] != 1:
         raise ValueError("Unsupported guide schema version")
@@ -108,19 +113,39 @@ def build_guide(manifest: Path, guide: Path, *, language: str = "zh", mode: str 
         elif mode == "explain":
             level = levels.get(topic, "unknown")
             item_out.update(tests=tests, worked_answer=answer, claim_ids=refs)
+            # Carry exact located references and their declared direction into
+            # teaching/reveal output, not the question-only mock.
+            item_out["claim_evidence"] = [
+                {"id": ref, "scope": claims[ref]["scope"],
+                 "evidence_state": claims[ref]["evidence_state"],
+                 "anchors": [
+                     {"path": paths[link["artifact"]], "relation": link["relation"],
+                      "anchor": link["anchor"]}
+                     for link in claims[ref]["evidence"]
+                     if link["anchor_status"] == "located"
+                 ]}
+                for ref in refs
+            ]
             if level != "familiar":
                 item_out["intuition"] = intuition
         parsed.append(item_out)
     if not parsed:
         raise ValueError("No questions match the selected mode and question")
     return {"case_id": case["case_id"], "manifest_sha256": manifest_sha, "title": title,
-            "guide_sha256": hashlib.sha256(guide_bytes).hexdigest(),
-            "mode": mode, "language": language, "items": parsed, "assessment": "not_run"}
+            "guide_sha256": guide_sha,
+            "mode": mode, "language": language, "items": parsed, "assessment": "not_run",
+            "relations_source": "manifest", "scientific_validity": "not_assessed"}
 
 
 def render_guide(result: dict[str, Any]) -> str:
     zh = result["language"] == "zh"
     out = [f"{'研究讲解' if result['mode'] == 'explain' and zh else 'Research guide' if not zh else '模拟面试'}: {result['title']}"]
+    if result["mode"] == "explain":
+        out.append("证据关系由清单提供，仅核对版本与定位；不判断科学结论或个人贡献。" if zh else
+                   "Evidence relations are supplied by the manifest; versions and locations are checked, "
+                   "not scientific validity or personal contributions.")
+    states = {"artifact_linked": "支持锚点可定位", "challenged": "挑战锚点可定位"}
+    relations = {"supports": "支持", "challenges": "挑战", "mentions": "提及"}
     for item in result["items"]:
         if item["state"] != "ready":
             refs = ", ".join(item["unavailable_claims"])
@@ -134,5 +159,20 @@ def render_guide(result: dict[str, Any]) -> str:
         if "tests" in item:
             out.append(("在考什么：" if zh else "What it tests: ") + item["tests"])
             out.append(("怎么答：" if zh else "Worked answer: ") + item["worked_answer"])
-            out.append(("证据主张：" if zh else "Claim references: ") + ", ".join(item["claim_ids"]))
+            out.append("证据定位：" if zh else "Claim references:")
+            for evidence in item["claim_evidence"]:
+                state = evidence["evidence_state"]
+                out.append(f"  {evidence['id']} [{states[state] if zh else state}]")
+                out.append(f"    {'范围' if zh else 'Scope'}: {evidence['scope']}")
+                for link in evidence["anchors"]:
+                    anchor = link["anchor"]
+                    if "line" in anchor:
+                        loc = f"L{anchor['line']}"
+                        if "end_line" in anchor and anchor["end_line"] != anchor["line"]:
+                            loc += f"–L{anchor['end_line']}"
+                    else:
+                        loc = (f"第 {anchor['row']} 数据行" if zh else f"data row {anchor['row']}")
+                        loc += f", {anchor['column']}"
+                    relation = link["relation"]
+                    out.append(f"    {relations[relation] if zh else relation}: {link['path']} ({loc})")
     return "\n".join(out)
